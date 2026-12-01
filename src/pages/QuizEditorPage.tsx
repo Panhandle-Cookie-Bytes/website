@@ -34,6 +34,8 @@ const questionTypes: { value: QuizQuestionType; label: string }[] = [
 const defaultQuestionTimeOptions = [0, 15, 30, 45, 60, 90, 120, 180, 300, 600];
 const questionTimeOptions = [5, 10, 15, 20, 30, 45, 60, 90, 120, 300, 600];
 
+type QuizTeam = Awaited<ReturnType<typeof listMyTeams>>[number];
+
 function makeQuestion(): QuizQuestionInput {
   return {
     question_type: "multiple_choice",
@@ -92,7 +94,7 @@ export function QuizEditorPage() {
   const navigate = useNavigate();
   const [form, setForm] = useState<QuizChanges>(makeInitialForm);
   const [coverImageUrl, setCoverImageUrl] = useState<string | null>(null);
-  const [teams, setTeams] = useState<Awaited<ReturnType<typeof listMyTeams>>>([]);
+  const [teams, setTeams] = useState<QuizTeam[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [uploadingMedia, setUploadingMedia] = useState(false);
@@ -122,8 +124,9 @@ export function QuizEditorPage() {
       if (!active) return;
       setTeams(myTeams);
       if (typeof editorOrPermission === "boolean") {
+        const initialForm = makeInitialForm();
         setCreateAllowed(editorOrPermission);
-        setSavedSnapshot(snapshotForm(makeInitialForm()));
+        setSavedSnapshot(snapshotForm(initialForm));
         return;
       }
 
@@ -253,7 +256,7 @@ export function QuizEditorPage() {
       const url = urls.get(path);
       if (!url) throw new Error("The uploaded image could not be opened.");
       if (questionIndex === undefined) {
-        setForm((existing) => ({ ...existing, cover_image_path: path }));
+        updateForm("cover_image_path", path);
         setCoverImageUrl(url);
       } else {
         updateQuestion(questionIndex, { image_path: path, image_url: url });
@@ -552,92 +555,46 @@ export function QuizEditorPage() {
               <div className="question-editor-heading">
                 <span className="question-number"><GripVertical size={14} aria-hidden="true" /> Question {questionIndex + 1}</span>
                 <div className="question-order-actions">
-                  <button
-                    className="icon-button quiz-icon-button"
-                    type="button"
-                    aria-label={`Move question ${questionIndex + 1} up`}
-                    onClick={() => moveQuestion(questionIndex, questionIndex - 1)}
-                    disabled={questionIndex === 0}
-                  ><ArrowUp size={15} aria-hidden="true" /></button>
-                  <button
-                    className="icon-button quiz-icon-button"
-                    type="button"
-                    aria-label={`Move question ${questionIndex + 1} down`}
-                    onClick={() => moveQuestion(questionIndex, questionIndex + 1)}
-                    disabled={questionIndex === form.questions.length - 1}
-                  ><ArrowDown size={15} aria-hidden="true" /></button>
-                  <button
-                    className="icon-button quiz-icon-button"
-                    type="button"
-                    aria-label={`Duplicate question ${questionIndex + 1}`}
-                    onClick={() => setForm((existing) => ({
-                      ...existing,
-                      questions: [
-                        ...existing.questions.slice(0, questionIndex + 1),
-                        {
-                          ...question,
-                          options: [...question.options],
-                          correct_indices: [...question.correct_indices],
-                        },
-                        ...existing.questions.slice(questionIndex + 1),
-                      ],
-                    }))}
-                    disabled={form.questions.length >= 50}
-                  ><Copy size={14} aria-hidden="true" /></button>
-                  <button
-                    className="icon-button quiz-delete-button"
-                    type="button"
-                    aria-label={`Remove question ${questionIndex + 1}`}
-                    onClick={() => setForm((existing) => ({
-                      ...existing,
-                      questions: existing.questions.filter((_, index) => index !== questionIndex),
-                    }))}
-                    disabled={form.questions.length === 1}
-                  ><Trash2 size={15} aria-hidden="true" /></button>
+                  <button className="icon-button quiz-icon-button" type="button" aria-label={`Move question ${questionIndex + 1} up`} onClick={() => moveQuestion(questionIndex, questionIndex - 1)} disabled={questionIndex === 0}><ArrowUp size={15} aria-hidden="true" /></button>
+                  <button className="icon-button quiz-icon-button" type="button" aria-label={`Move question ${questionIndex + 1} down`} onClick={() => moveQuestion(questionIndex, questionIndex + 1)} disabled={questionIndex === form.questions.length - 1}><ArrowDown size={15} aria-hidden="true" /></button>
+                  <button className="icon-button quiz-icon-button" type="button" aria-label={`Duplicate question ${questionIndex + 1}`} onClick={() => setForm((existing) => ({
+                    ...existing,
+                    questions: [
+                      ...existing.questions.slice(0, questionIndex + 1),
+                      { ...question, options: [...question.options], correct_indices: [...question.correct_indices] },
+                      ...existing.questions.slice(questionIndex + 1),
+                    ],
+                  }))} disabled={form.questions.length >= 50}><Copy size={14} aria-hidden="true" /></button>
+                  <button className="icon-button quiz-delete-button" type="button" aria-label={`Remove question ${questionIndex + 1}`} onClick={() => setForm((existing) => ({
+                    ...existing,
+                    questions: existing.questions.filter((_, index) => index !== questionIndex),
+                  }))} disabled={form.questions.length === 1}><Trash2 size={15} aria-hidden="true" /></button>
                 </div>
               </div>
               <label className="field">
                 <span>Question type</span>
-                <select
-                  value={question.question_type}
-                  onChange={(event) => changeQuestionType(questionIndex, event.target.value as QuizQuestionType)}
-                >
+                <select value={question.question_type} onChange={(event) => changeQuestionType(questionIndex, event.target.value as QuizQuestionType)}>
                   {questionTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
                 </select>
               </label>
               <label className="field">
                 <span>Question</span>
-                <textarea
-                  value={question.prompt}
-                  onChange={(event) => updateQuestion(questionIndex, { prompt: event.target.value })}
-                  maxLength={500}
-                  rows={2}
-                  placeholder="Write a question your learners can answer."
-                  required
-                />
+                <textarea value={question.prompt} onChange={(event) => updateQuestion(questionIndex, { prompt: event.target.value })} maxLength={500} rows={2} placeholder="Write a question your learners can answer." required />
               </label>
               {(question.question_type === "image_multiple_choice" || question.image_path) && (
                 <div className="quiz-media-field">
-                  <span className="field-title">Question image <small>optional except for image-based questions</small></span>
+                  <span className="field-title">Question image <small>required for image-based questions</small></span>
                   <label className="button button-secondary button-small">
                     <ImagePlus size={15} aria-hidden="true" /> {uploadingMedia ? "Uploading…" : "Choose question image"}
-                    <input
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp"
-                      disabled={uploadingMedia}
-                      onChange={(event) => {
-                        void handleUpload(event.currentTarget.files?.[0], questionIndex);
-                        event.currentTarget.value = "";
-                      }}
-                    />
+                    <input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploadingMedia} onChange={(event) => {
+                      void handleUpload(event.currentTarget.files?.[0], questionIndex);
+                      event.currentTarget.value = "";
+                    }} />
                   </label>
                   {question.image_url && (
                     <div className="quiz-media-preview">
                       <img src={question.image_url} alt={`Question ${questionIndex + 1} image preview`} />
-                      <button className="text-button" type="button" onClick={() => updateQuestion(questionIndex, {
-                        image_path: null,
-                        image_url: null,
-                      })}>Remove image</button>
+                      <button className="text-button" type="button" onClick={() => updateQuestion(questionIndex, { image_path: null, image_url: null })}>Remove image</button>
                     </div>
                   )}
                 </div>
@@ -645,17 +602,10 @@ export function QuizEditorPage() {
               <fieldset className="answer-choice-editor">
                 <legend>
                   Answer choices
-                  <small>
-                    {question.question_type === "multiple_select"
-                      ? "Check every correct answer."
-                      : "Choose the radio button beside the correct answer."}
-                  </small>
+                  <small>{question.question_type === "multiple_select" ? "Check every correct answer." : "Choose the radio button beside the correct answer."}</small>
                 </legend>
                 {question.options.map((option, optionIndex) => (
-                  <div
-                    className={`answer-option-editor${question.correct_indices.includes(optionIndex) ? " is-correct" : ""}`}
-                    key={optionIndex}
-                  >
+                  <div className={`answer-option-editor${question.correct_indices.includes(optionIndex) ? " is-correct" : ""}`} key={optionIndex}>
                     <input
                       type={question.question_type === "multiple_select" ? "checkbox" : "radio"}
                       name={`correct-${questionIndex}`}
@@ -675,53 +625,34 @@ export function QuizEditorPage() {
                     />
                     <span>{question.correct_indices.includes(optionIndex) ? "Correct" : ""}</span>
                     {question.options.length > 2 && question.question_type !== "true_false" && (
-                      <button
-                        className="text-button option-remove"
-                        type="button"
-                        aria-label={`Remove answer choice ${optionIndex + 1}`}
-                        onClick={() => {
-                          const nextOptions = question.options.filter((_, index) => index !== optionIndex);
-                          const nextIndices = question.correct_indices
-                            .filter((index) => index !== optionIndex)
-                            .map((index) => index > optionIndex ? index - 1 : index);
-                          updateQuestion(questionIndex, {
-                            options: nextOptions,
-                            correct_indices: nextIndices,
-                            correct_index: nextIndices[0] ?? 0,
-                          });
-                        }}
-                      >Remove</button>
+                      <button className="text-button option-remove" type="button" aria-label={`Remove answer choice ${optionIndex + 1}`} onClick={() => {
+                        const nextOptions = question.options.filter((_, index) => index !== optionIndex);
+                        const nextIndices = question.correct_indices
+                          .filter((index) => index !== optionIndex)
+                          .map((index) => index > optionIndex ? index - 1 : index);
+                        updateQuestion(questionIndex, {
+                          options: nextOptions,
+                          correct_indices: nextIndices,
+                          correct_index: nextIndices[0] ?? 0,
+                        });
+                      }}>Remove</button>
                     )}
                   </div>
                 ))}
               </fieldset>
               {question.question_type !== "true_false" && (
-                <button
-                  className="text-button add-option-button"
-                  type="button"
-                  onClick={() => updateQuestion(questionIndex, { options: [...question.options, ""] })}
-                  disabled={question.options.length >= 6}
-                ><Plus size={14} aria-hidden="true" /> Add answer choice</button>
+                <button className="text-button add-option-button" type="button" onClick={() => updateQuestion(questionIndex, { options: [...question.options, ""] })} disabled={question.options.length >= 6}>
+                  <Plus size={14} aria-hidden="true" /> Add answer choice
+                </button>
               )}
-              <div className="form-row">
+              <div className="form-row question-value-row">
                 <label className="field">
-                  <span>Point value</span>
-                  <input
-                    type="number"
-                    min={1}
-                    max={100}
-                    value={question.point_value}
-                    onChange={(event) => updateQuestion(questionIndex, { point_value: Number(event.target.value) })}
-                  />
+                  <span>Points</span>
+                  <input type="number" min={1} max={100} value={question.point_value} onChange={(event) => updateQuestion(questionIndex, { point_value: Number(event.target.value) })} required />
                 </label>
                 <label className="field">
-                  <span>Time limit <small>optional · uses quiz default if unset</small></span>
-                  <select
-                    value={question.time_limit_seconds ?? ""}
-                    onChange={(event) => updateQuestion(questionIndex, {
-                      time_limit_seconds: event.target.value ? Number(event.target.value) : null,
-                    })}
-                  >
+                  <span>Time limit <small>optional</small></span>
+                  <select value={question.time_limit_seconds ?? ""} onChange={(event) => updateQuestion(questionIndex, { time_limit_seconds: event.target.value ? Number(event.target.value) : null })}>
                     <option value="">Use quiz default</option>
                     {questionTimeOptions.map((seconds) => <option key={seconds} value={seconds}>{seconds} seconds</option>)}
                   </select>
@@ -729,32 +660,31 @@ export function QuizEditorPage() {
               </div>
               <label className="field question-explanation-field">
                 <span>Explanation <small>optional · shown after submission if enabled</small></span>
-                <textarea
-                  value={question.explanation}
-                  onChange={(event) => updateQuestion(questionIndex, { explanation: event.target.value })}
-                  maxLength={1000}
-                  rows={2}
-                  placeholder="Explain why this answer is correct."
-                />
+                <textarea value={question.explanation} onChange={(event) => updateQuestion(questionIndex, { explanation: event.target.value })} maxLength={1000} rows={2} placeholder="Explain why this answer is correct." />
               </label>
-              <details className="quiz-question-preview-editor">
-                <summary><Eye size={14} aria-hidden="true" /> Preview for learners</summary>
-                {question.image_url && <img src={question.image_url} alt="" />}
-                <h3>{question.prompt || "Your question will appear here."}</h3>
-                <ul>{question.options.map((option, index) => <li key={index}>{option || `Answer choice ${index + 1}`}</li>)}</ul>
-              </details>
             </article>
           ))}
-          <button
-            className="button button-secondary add-question-button"
-            type="button"
-            onClick={() => setForm((existing) => ({ ...existing, questions: [...existing.questions, makeQuestion()] }))}
-            disabled={form.questions.length >= 50}
-          ><Plus size={16} aria-hidden="true" /> Add a question</button>
+          <button className="button button-secondary add-question-button" type="button" onClick={() => setForm((existing) => ({ ...existing, questions: [...existing.questions, makeQuestion()] }))} disabled={form.questions.length >= 50}>
+            <Plus size={16} aria-hidden="true" /> Add a question
+          </button>
         </section>
+
+        <details className="panel account-panel quiz-author-preview">
+          <summary><Eye size={16} aria-hidden="true" /> Preview as a learner</summary>
+          <h2>{form.title || "Your quiz title"}</h2>
+          <p>{form.description || "Your quiz description will appear here."}</p>
+          {form.questions.map((question, index) => (
+            <article className="quiz-preview-question" key={index}>
+              <h3>{index + 1}. {question.prompt || "Your question will appear here."}</h3>
+              {question.image_url && <img src={question.image_url} alt="" />}
+              <ul>{question.options.map((option, optionIndex) => <li key={optionIndex}>{option || `Answer choice ${optionIndex + 1}`}</li>)}</ul>
+            </article>
+          ))}
+        </details>
 
         <div className="quiz-editor-actions">
           <button className="button button-secondary" type="button" onClick={handleCancel}>Cancel</button>
+          <span className="quiz-save-status" role="status">{hasUnsavedChanges ? "Unsaved changes" : "All changes saved"}</span>
           <button className="button button-primary" type="submit" disabled={busy || uploadingMedia}>
             {busy ? "Saving quiz…" : form.status === "published" ? "Save and publish" : "Save draft"}
             <span aria-hidden="true">→</span>

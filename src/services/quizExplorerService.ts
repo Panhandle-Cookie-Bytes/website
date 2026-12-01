@@ -55,12 +55,12 @@ export async function getPublicQuizDetail(quizId: string): Promise<QuizDetailDat
   const imageUrls = await getQuizMediaUrls([quiz.cover_image_path]);
   return {
     ...quiz,
+    cover_image_url: quiz.cover_image_path ? imageUrls.get(quiz.cover_image_path) ?? null : null,
     play_count: Number(quiz.play_count),
     favorite_count: Number(quiz.favorite_count),
     rating_count: Number(quiz.rating_count),
     average_rating: quiz.average_rating === null ? null : Number(quiz.average_rating),
     my_rating: quiz.my_rating === null ? null : Number(quiz.my_rating),
-    cover_image_url: quiz.cover_image_path ? imageUrls.get(quiz.cover_image_path) ?? null : null,
   };
 }
 

@@ -2,6 +2,7 @@ import { requireSupabase } from "../lib/supabase";
 import type {
   Program,
   Quiz,
+  QuizAnswerFeedback,
   QuizAttemptResultRow,
   QuizAttemptStart,
   QuizEditorData,
@@ -68,6 +69,7 @@ export interface TeamAssignedQuiz {
 }
 
 export interface QuizAttemptSummary {
+  id: string;
   score: number | null;
   finished_at: string | null;
   started_at: string;
@@ -76,7 +78,7 @@ export interface QuizAttemptSummary {
 export async function listQuizAttempts(quizId: string, userId: string): Promise<QuizAttemptSummary[]> {
   const { data, error } = await requireSupabase()
     .from("quiz_attempts")
-    .select("score,finished_at,started_at")
+    .select("id,score,finished_at,started_at")
     .eq("quiz_id", quizId)
     .eq("user_id", userId)
     .order("started_at", { ascending: false });
@@ -252,7 +254,10 @@ export async function startQuizAttempt(quizId: string): Promise<QuizAttemptStart
   }));
 }
 
-export async function submitQuizAttempt(attemptId: string, answers: Record<string, number | number[] | null>) {
+export async function submitQuizAttempt(
+  attemptId: string,
+  answers: Record<string, number | number[] | null>,
+) {
   const { data, error } = await requireSupabase().rpc("submit_quiz_attempt", {
     _attempt_id: attemptId,
     _answers: answers,
@@ -263,16 +268,34 @@ export async function submitQuizAttempt(attemptId: string, answers: Record<strin
   return result;
 }
 
+export async function submitQuizAnswer(
+  attemptId: string,
+  questionId: string,
+  selectedOptionIndices: number[],
+  timedOut = false,
+): Promise<QuizAnswerFeedback> {
+  const { data, error } = await requireSupabase().rpc("submit_quiz_answer", {
+    _attempt_id: attemptId,
+    _question_id: questionId,
+    _selected_option_indices: selectedOptionIndices,
+    _timed_out: timedOut,
+  });
+  if (error) throw error;
+  const feedback = data[0];
+  if (!feedback) throw new Error("Your answer was not saved. Check your attempt before retrying.");
+  return feedback;
+}
+
 export async function getQuizAttemptResults(attemptId: string): Promise<QuizAttemptResultRow[]> {
   const { data, error } = await requireSupabase().rpc("get_quiz_attempt_results", {
     _attempt_id: attemptId,
   });
   if (error) throw error;
   if (!data.length) throw new Error("Completed quiz results could not be found.");
-  const imageUrls = await getQuizMediaUrls(data.map((row) => row.image_path));
-  return data.map((row) => ({
-    ...row,
-    image_url: row.image_path ? imageUrls.get(row.image_path) ?? null : null,
+  const imageUrls = await getQuizMediaUrls(data.map((question) => question.image_path));
+  return data.map((question) => ({
+    ...question,
+    image_url: question.image_path ? imageUrls.get(question.image_path) ?? null : null,
   }));
 }
 
@@ -283,9 +306,7 @@ export async function listAssignableQuizzes(userId: string): Promise<Quiz[]> {
     .eq("status", "published")
     .order("title", { ascending: true });
   if (error) throw error;
-  return data.filter((quiz) =>
-    quiz.visibility === "public"
-    || (quiz.created_by === userId && quiz.visibility !== "private"));
+  return data.filter((quiz) => quiz.visibility === "public" || quiz.created_by === userId);
 }
 
 export async function assignQuizToTeam(teamId: string, quizId: string, dueAt: string | null): Promise<void> {

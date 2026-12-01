@@ -9,7 +9,6 @@ export type Json =
 export type Program = "FLL" | "FTC" | "FRC" | "General FIRST";
 export type ProfileVisibility = "private" | "public";
 export type TeamVisibility = "private" | "public";
-export type QuizVisibility = "private" | "team" | "public";
 export type TeamRole = "owner" | "administrator" | "coach" | "student";
 
 export type Profile = {
@@ -75,6 +74,7 @@ export type TeamChanges = {
 };
 
 export type QuizStatus = "draft" | "published";
+export type QuizVisibility = "private" | "team" | "public";
 
 export type Quiz = {
   id: string;
@@ -229,17 +229,34 @@ export type QuizAttemptResultRow = {
   prompt: string;
   options: string[];
   selected_option_index: number | null;
+  selected_option_indices: number[] | null;
   correct_option_index: number | null;
+  correct_option_indices: number[] | null;
   is_correct: boolean | null;
   explanation: string;
   question_type: QuizQuestionType;
-  selected_option_indices: number[] | null;
-  correct_option_indices: number[] | null;
   image_path: string | null;
   image_url: string | null;
   point_value: number;
   show_correct_answers: boolean;
   show_explanations: boolean;
+  allow_multiple_attempts: boolean;
+  time_spent_seconds: number;
+};
+
+export type QuizAnswerFeedback = {
+  is_correct: boolean;
+  timed_out: boolean;
+  explanation: string;
+  correct_option_indices: number[] | null;
+  question_position: number;
+  answered_count: number;
+  total_questions: number;
+  is_complete: boolean;
+  score: number | null;
+  correct_count: number | null;
+  finished_at: string | null;
+  time_spent_seconds: number | null;
 };
 
 export type TeamQuizAssignment = {
@@ -468,6 +485,7 @@ export interface Database {
           score: number | null;
           correct_count: number | null;
           total_questions: number;
+          time_spent_seconds: number;
           quiz_title_snapshot: string;
           show_explanations: boolean;
           show_correct_answers: boolean;
@@ -480,9 +498,10 @@ export interface Database {
           finished_at?: string | null;
           score?: number | null;
           correct_count?: number | null;
+          time_spent_seconds?: number;
+          quiz_title_snapshot?: string;
           show_explanations?: boolean;
           show_correct_answers?: boolean;
-          quiz_title_snapshot: string;
           total_questions: number;
         };
         Update: {
@@ -499,13 +518,45 @@ export interface Database {
           selected_option_index: number | null;
           selected_option_indices: number[];
           is_correct: boolean;
+          answered_at: string;
         };
         Insert: {
           attempt_id: string;
           question_id: string;
-          selected_option_index: number | null;
-          selected_option_indices: number[];
+          selected_option_index?: number | null;
+          selected_option_indices?: number[];
           is_correct: boolean;
+          answered_at?: string;
+        };
+        Update: Record<string, never>;
+        Relationships: [];
+      };
+      quiz_attempt_questions: {
+        Row: {
+          attempt_id: string;
+          question_id: string;
+          question_position: number;
+          question_type: QuizQuestionType;
+          prompt: string;
+          options: string[];
+          correct_option_indices: number[];
+          explanation: string;
+          image_path: string | null;
+          point_value: number;
+          time_limit_seconds: number | null;
+        };
+        Insert: {
+          attempt_id: string;
+          question_id: string;
+          question_position: number;
+          question_type: QuizQuestionType;
+          prompt: string;
+          options: string[];
+          correct_option_indices: number[];
+          explanation: string;
+          image_path?: string | null;
+          point_value: number;
+          time_limit_seconds?: number | null;
         };
         Update: Record<string, never>;
         Relationships: [];
@@ -682,7 +733,7 @@ export interface Database {
       };
       start_quiz_attempt: {
         Args: { _quiz_id: string };
-        Returns: QuizAttemptStart[];
+        Returns: Omit<QuizAttemptStart, "image_url">[];
       };
       submit_quiz_attempt: {
         Args: { _attempt_id: string; _answers: Json };
@@ -696,7 +747,16 @@ export interface Database {
       };
       get_quiz_attempt_results: {
         Args: { _attempt_id: string };
-        Returns: QuizAttemptResultRow[];
+        Returns: Omit<QuizAttemptResultRow, "image_url">[];
+      };
+      submit_quiz_answer: {
+        Args: {
+          _attempt_id: string;
+          _question_id: string;
+          _selected_option_indices: number[];
+          _timed_out?: boolean;
+        };
+        Returns: QuizAnswerFeedback[];
       };
       assign_quiz_to_team: {
         Args: { _team_id: string; _quiz_id: string; _due_at?: string | null };
@@ -714,7 +774,7 @@ export interface Database {
           description: string;
           program: Program;
           category: string;
-          visibility: QuizVisibility;
+          visibility: TeamVisibility;
           status: QuizStatus;
           created_at: string;
           updated_at: string;
@@ -735,11 +795,11 @@ export interface Database {
       };
       get_quiz_detail: {
         Args: { _quiz_id: string };
-        Returns: QuizDetailData[];
+        Returns: Omit<QuizDetailData, "cover_image_url">[];
       };
       get_public_quiz_question_preview: {
         Args: { _quiz_id: string };
-        Returns: QuizQuestionPreview[];
+        Returns: Omit<QuizQuestionPreview, "image_url">[];
       };
       set_quiz_favorite: {
         Args: { _quiz_id: string; _favorited: boolean };
