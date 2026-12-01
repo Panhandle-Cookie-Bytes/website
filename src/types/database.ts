@@ -240,23 +240,32 @@ export type QuizAttemptResultRow = {
   point_value: number;
   show_correct_answers: boolean;
   show_explanations: boolean;
-  allow_multiple_attempts: boolean;
+};
+
+export type QuizAttemptSummary = {
+  quiz_id: string;
+  quiz_title: string;
+  score: number;
+  correct_count: number;
+  total_questions: number;
+  finished_at: string;
   time_spent_seconds: number;
+  points_earned: number;
+  points_available: number;
 };
 
 export type QuizAnswerFeedback = {
-  is_correct: boolean;
-  timed_out: boolean;
-  explanation: string;
-  correct_option_indices: number[] | null;
   question_position: number;
-  answered_count: number;
-  total_questions: number;
-  is_complete: boolean;
-  score: number | null;
-  correct_count: number | null;
-  finished_at: string | null;
-  time_spent_seconds: number | null;
+  is_correct: boolean;
+  explanation: string;
+};
+
+export type QuizAttemptProgress = {
+  question_position: number;
+  is_answered: boolean;
+  selected_option_indices: number[];
+  is_correct: boolean | null;
+  explanation: string;
 };
 
 export type TeamQuizAssignment = {
@@ -485,7 +494,6 @@ export interface Database {
           score: number | null;
           correct_count: number | null;
           total_questions: number;
-          time_spent_seconds: number;
           quiz_title_snapshot: string;
           show_explanations: boolean;
           show_correct_answers: boolean;
@@ -498,7 +506,6 @@ export interface Database {
           finished_at?: string | null;
           score?: number | null;
           correct_count?: number | null;
-          time_spent_seconds?: number;
           quiz_title_snapshot?: string;
           show_explanations?: boolean;
           show_correct_answers?: boolean;
@@ -518,7 +525,6 @@ export interface Database {
           selected_option_index: number | null;
           selected_option_indices: number[];
           is_correct: boolean;
-          answered_at: string;
         };
         Insert: {
           attempt_id: string;
@@ -526,7 +532,6 @@ export interface Database {
           selected_option_index?: number | null;
           selected_option_indices?: number[];
           is_correct: boolean;
-          answered_at?: string;
         };
         Update: Record<string, never>;
         Relationships: [];
@@ -735,28 +740,33 @@ export interface Database {
         Args: { _quiz_id: string };
         Returns: Omit<QuizAttemptStart, "image_url">[];
       };
-      submit_quiz_attempt: {
-        Args: { _attempt_id: string; _answers: Json };
-        Returns: {
-          quiz_id: string;
-          score: number;
-          correct_count: number;
-          total_questions: number;
-          finished_at: string;
-        }[];
-      };
-      get_quiz_attempt_results: {
-        Args: { _attempt_id: string };
-        Returns: Omit<QuizAttemptResultRow, "image_url">[];
-      };
       submit_quiz_answer: {
         Args: {
           _attempt_id: string;
           _question_id: string;
           _selected_option_indices: number[];
-          _timed_out?: boolean;
         };
         Returns: QuizAnswerFeedback[];
+      };
+      advance_quiz_attempt: {
+        Args: { _attempt_id: string };
+        Returns: number;
+      };
+      get_quiz_attempt_progress: {
+        Args: { _attempt_id: string };
+        Returns: QuizAttemptProgress[];
+      };
+      finalize_quiz_attempt: {
+        Args: { _attempt_id: string };
+        Returns: QuizAttemptSummary[];
+      };
+      get_quiz_attempt_summary: {
+        Args: { _attempt_id: string };
+        Returns: QuizAttemptSummary[];
+      };
+      get_quiz_attempt_results: {
+        Args: { _attempt_id: string };
+        Returns: Omit<QuizAttemptResultRow, "image_url">[];
       };
       assign_quiz_to_team: {
         Args: { _team_id: string; _quiz_id: string; _due_at?: string | null };

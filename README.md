@@ -1,6 +1,6 @@
 # Robotics Quizzes
 
-A FIRST Robotics learning platform built with React, TypeScript, Vite, and Supabase. Phase 1 provides authentication and profiles. Phase 2 adds team spaces and role-based membership. Phase 3 adds quiz authoring, discovery, team assignments, practice, scoring, and answer review. Phase 4 adds a personalized homepage dashboard. Phase 5 adds hosted live quiz rooms with synchronized questions, timed scoring, and results. Phase 6 adds team logos, configurable student quiz creation, team activity, statistics, and leaderboards. Phase 7 adds public quiz discovery, ratings, favorites, and safe question previews. Phase 8 adds a complete quiz workshop, four question types, media, configurable play settings, immutable attempt snapshots, and 8-character team invitations. Phase 9 adds one-question-at-a-time practice with server-validated answers, timers, scoring, and historical results.
+A FIRST Robotics learning platform built with React, TypeScript, Vite, and Supabase. Phase 1 provides authentication and profiles. Phase 2 adds team spaces and role-based membership. Phase 3 adds quiz authoring, discovery, team assignments, practice, scoring, and answer review. Phase 4 adds a personalized homepage dashboard. Phase 5 adds hosted live quiz rooms with synchronized questions, timed scoring, and results. Phase 6 adds team logos, configurable student quiz creation, team activity, statistics, and leaderboards. Phase 7 adds public quiz discovery, ratings, favorites, and safe question previews.
 
 ## Stack and theme
 
@@ -42,7 +42,8 @@ In the Supabase project, open **SQL Editor** and run these files in order:
 5. [`supabase/migrations/20261116010000_phase5_live_games.sql`](./supabase/migrations/20261116010000_phase5_live_games.sql) — creates live game rooms, secure join codes, server-side question snapshots and scoring, protected game RPCs, and adds safe room state to Supabase Realtime.
 6. [`supabase/migrations/20261117000000_phase6_team_management.sql`](./supabase/migrations/20261117000000_phase6_team_management.sql) — adds team quiz-creation settings, team dashboard statistics/activity/leaderboard RPCs, private team-logo storage, and migrates live-game join codes to 8 characters.
 7. [`supabase/migrations/20261119000000_phase7_quiz_explorer.sql`](./supabase/migrations/20261119000000_phase7_quiz_explorer.sql) — adds quiz difficulty and preview settings, public explorer/detail/preview RPCs, category normalization, favorites, and ratings.
-8. [`supabase/migrations/20261120000000_phase8_quiz_creation.sql`](./supabase/migrations/20261120000000_phase8_quiz_creation.sql) — adds private quiz-media storage, team-only quiz access, tags and quiz settings, four question types, per-attempt snapshots, server-side timed answer submission/results, and 8-character team invitations with lookup throttling.
+8. [`supabase/migrations/20261120000000_phase8_quiz_creation.sql`](./supabase/migrations/20261120000000_phase8_quiz_creation.sql) — adds team-only visibility, quiz settings and tags, rich question types, private quiz-image storage, historical attempt snapshots, and 8-character team invitations with lookup throttling.
+9. [`supabase/migrations/20261130000000_phase9_practice_mode.sql`](./supabase/migrations/20261130000000_phase9_practice_mode.sql) — adds ordered server-validated answer submission, final scoring, and server-calculated attempt summaries.
 
 If earlier migrations have already been applied, run only the migrations you have not applied yet. Do not skip Phase 2; Phase 3 and Phase 4 depend on its team tables and access helpers.
 
@@ -104,7 +105,7 @@ Players must sign in and have access to the selected quiz. Public quizzes are jo
 
 The migration adds `live_games` to Supabase Realtime when the standard `supabase_realtime` publication exists. If Realtime is unavailable in a project, room actions still work through the database; use the in-room Refresh message to check state while correcting the project’s Realtime configuration.
 
-Live-game and team-invitation codes use the unambiguous alphabet (`A-H`, `J-N`, `P-Z`, and `2-9`) and are 8 characters long. Applying Phase 6 replaces codes on existing rooms; hosts can see the new code from the game lobby. Phase 8 deactivates older team invitations because their original values are only stored as hashes; team managers should generate fresh invitations after applying it. Invitation lookups are rate-limited.
+Live-game and team-invitation codes use the unambiguous alphabet (`A-H`, `J-N`, `P-Z`, and `2-9`). Applying Phase 6 replaces existing live-game codes with 8-character codes. Phase 8 deactivates old 32-character team invitations; team managers must generate fresh 8-character invitation codes. Invitation lookup is rate-limited on the server.
 
 To add creator information, edit `creators` in [`src/content/about.ts`](./src/content/about.ts). Add an object with `name`, `role`, and `bio`; `link` is optional. Creator information is intentionally kept in one file, and no names or bios are fabricated.
 
@@ -121,15 +122,17 @@ The creator is the team owner. Owners can appoint administrators; owners and adm
 
 - `/explore` — browse published public quizzes, filter by program, category, and difficulty, and sort by popularity, rating, recency, plays, or length.
 - `/quizzes` — discover public and assigned quizzes, view your own drafts, and see your quiz activity.
-- `/quizzes/create` — build or edit a quiz with title, description, FIRST program, category, difficulty, cover art, tags, visibility, team association, and authoring settings.
+- `/quizzes/create` — create a quiz with visibility, team, tags, cover art, play settings, and four supported question types.
 - `/quizzes/:quizId` — view details and start or repeat a quiz.
-- `/quizzes/:quizId/edit` — edit a quiz you created or are authorized to manage for your team.
-- `/quizzes/:quizId/take` — answer quiz questions one at a time; each answer is validated and saved by Supabase before continuing.
-- `/quizzes/:quizId/results/:attemptId` — see your score, selected answers, correct answers, and explanations.
+- `/quizzes/:quizId/edit` — edit a quiz you created.
+- `/quizzes/:quizId/take` — answer one question at a time, receive server-validated feedback, and continue at your own pace.
+- `/quizzes/:quizId/results/:attemptId` — see points, percentage correct, right/wrong counts, time spent, and a question-by-question review.
 
-Quizzes support up to 50 questions and 2–6 answer choices per question: multiple choice, true/false, multiple select, and image-based multiple choice. Authors can add images, explanations, point values, optional per-question timers, reorder or duplicate questions, preview them, and save drafts or publish. Timed-out questions are marked incorrect by the server; changing the browser timer cannot change the score. Private quizzes are creator-only; team quizzes are visible to their associated team; public quizzes can be discovered. Team coaches and administrators can edit a team quiz when the author enables it. Quiz settings include default question time, randomized question/answer order, explanation and answer-key visibility, repeat attempts, and public duplication. Quiz media is stored in a private bucket with quiz/team access checks. Each attempt captures its own immutable question, choice, image, and answer-key snapshot, so later edits do not change completed results. The public explorer shows only published public quizzes; answer keys are never returned by public detail or preview functions.
+Quizzes support up to 50 questions and 2–6 answer choices per question: multiple choice, true/false, multiple select, and image-based multiple choice. Authors can add images, explanations, point values, optional question time limits, and choose question order with drag and drop. Quiz settings include randomized ordering, attempt limits, explanations, answer visibility, public duplication, and team editing. Drafts are private to their creator. Published quizzes can be private, team-only, or public. Team-only quizzes require a selected team; public quizzes can be discovered by anyone. Quiz content is snapshotted for each attempt, so later edits do not change completed historical reviews.
 
-Practice presents one question at a time. Supabase validates each answer, enforces question timers, records progress, and calculates the final score and elapsed time; completed result data is only available to the attempt’s owner. Answer keys are not sent to the browser before submission, and explanations/correct answers in feedback and results follow the quiz settings.
+The public explorer shows only published public quizzes. Quiz cards and details display creator attribution (respecting profile visibility), public associated teams, question count, estimated time, plays, favorites, and community ratings. Signed-in users can save quizzes and rate public quizzes from one to five stars. Correct answers and explanations are never returned by public quiz details or preview functions. Practice answers are checked and scored by protected database functions; client-side code never submits a score.
+
+Correct answers are not readable through the normal quiz/question APIs or sent to the browser before submission. Supabase functions validate submissions and calculate scores; completed result data is only available to the attempt’s owner.
 
 ## Test Phase 3
 
@@ -177,16 +180,23 @@ Practice presents one question at a time. Supabase validates each answer, enforc
 6. Confirm drafts remain available to their creator in the signed-in quiz library and can still be opened and edited from their details page.
 7. Test the explorer and details page on desktop and a narrow mobile viewport.
 
-## Test Phases 8–9
+## Test Phase 8
 
-1. Apply the Phase 8 migration after Phases 1–7. Generate new team invitation codes and replace old invitation links; old invitations are deactivated because their original codes were only stored as hashes.
-2. Create and edit draft quizzes with each question type. Verify multiple-select scoring requires the exact correct set, true/false choices stay fixed, and image-based questions require an image.
-3. Upload and remove cover and question images. Confirm previews and practice show images only to users allowed to access the quiz.
-4. Configure tags, team association, all visibility levels, question time and points, randomization, explanation/answer visibility, retry permissions, duplication, and team editing. Confirm quiz access and editing permissions match these choices.
-5. Complete an attempt, then edit the quiz content and settings. Confirm the old result still shows the questions and answers from that attempt.
-6. Drag and drop questions, use the up/down controls, duplicate and delete questions, preview the learner view, save a draft, and reload after unsaved changes to verify the warning.
-7. Complete practice with a timed question. Confirm one question is presented at a time, answers save before continuing, expired questions count as incorrect on the server, final score/time and question review are shown, retry follows the quiz setting, and history links to completed attempts.
-8. Test editor, image upload, private/team/public access, invitation entry, timed practice, and historical results on desktop and a narrow mobile viewport.
+1. Apply the Phase 8 migration after Phases 1–7. Confirm old invitation codes are deactivated and the lookup-throttling table and quiz image bucket are created.
+2. Generate an invitation as a coach or administrator. Confirm it is 8 characters, works when entered with either case, and the same role’s prior code stops working. Verify excessive lookup attempts are throttled.
+3. Create and edit private, team-only, and public quizzes. Confirm team-only quizzes require a team and only its members can access them.
+4. Create each supported question type, including a question image, multiple correct answers, per-question points, and optional timing. Reorder and duplicate questions, preview without answer keys, save a draft, and publish.
+5. Change quiz content after completing an attempt. Confirm the old result still reflects its saved question snapshot.
+6. Configure randomization, multiple attempts, answer/explanation visibility, duplication, and team-edit permissions; verify the database enforces them.
+
+## Test Phase 9
+
+1. Apply the Phase 9 migration after Phases 1–8.
+2. Complete a quiz and verify one question is shown at a time, answers are submitted before feedback, and Continue advances to the next question.
+3. Verify explanations are only returned when enabled, and that final results show points, percentage correct, correct/incorrect counts, elapsed time, and permitted question review.
+4. Use a second account to confirm it cannot read another user's attempt or submit on its behalf.
+5. Call answer submission out of order or attempt to alter a submitted answer; the database should reject it. Confirm the database calculates all scores and the client cannot set score values.
+6. Complete several attempts and verify the quiz page shows real recent scores to track improvement.
 
 Run local code checks:
 

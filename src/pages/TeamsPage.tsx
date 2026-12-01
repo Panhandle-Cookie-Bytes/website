@@ -195,7 +195,7 @@ export function TeamJoinPage() {
             <span>Invitation code</span>
             <input
               value={code}
-              onChange={(event) => setCode(event.target.value.toUpperCase().replace(/[^A-HJ-NP-Z2-9]/g, ""))}
+              onChange={(event) => setCode(event.target.value.replace(/[^A-HJ-NP-Z2-9]/gi, "").toUpperCase())}
               autoComplete="off"
               maxLength={8}
               pattern="[A-HJ-NP-Z2-9]{8}"

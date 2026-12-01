@@ -3,8 +3,10 @@ import type {
   Program,
   Quiz,
   QuizAnswerFeedback,
+  QuizAttemptProgress,
   QuizAttemptResultRow,
   QuizAttemptStart,
+  QuizAttemptSummary as QuizAttemptSummaryData,
   QuizEditorData,
   QuizQuestionInput,
   QuizStatus,
@@ -69,7 +71,6 @@ export interface TeamAssignedQuiz {
 }
 
 export interface QuizAttemptSummary {
-  id: string;
   score: number | null;
   finished_at: string | null;
   started_at: string;
@@ -78,7 +79,7 @@ export interface QuizAttemptSummary {
 export async function listQuizAttempts(quizId: string, userId: string): Promise<QuizAttemptSummary[]> {
   const { data, error } = await requireSupabase()
     .from("quiz_attempts")
-    .select("id,score,finished_at,started_at")
+    .select("score,finished_at,started_at")
     .eq("quiz_id", quizId)
     .eq("user_id", userId)
     .order("started_at", { ascending: false });
@@ -254,36 +255,62 @@ export async function startQuizAttempt(quizId: string): Promise<QuizAttemptStart
   }));
 }
 
-export async function submitQuizAttempt(
-  attemptId: string,
-  answers: Record<string, number | number[] | null>,
-) {
-  const { data, error } = await requireSupabase().rpc("submit_quiz_attempt", {
-    _attempt_id: attemptId,
-    _answers: answers,
-  });
-  if (error) throw error;
-  const result = data[0];
-  if (!result) throw new Error("Your answers were not submitted. Check your attempt history before retrying.");
-  return result;
-}
-
 export async function submitQuizAnswer(
   attemptId: string,
   questionId: string,
   selectedOptionIndices: number[],
-  timedOut = false,
 ): Promise<QuizAnswerFeedback> {
   const { data, error } = await requireSupabase().rpc("submit_quiz_answer", {
     _attempt_id: attemptId,
     _question_id: questionId,
     _selected_option_indices: selectedOptionIndices,
-    _timed_out: timedOut,
   });
   if (error) throw error;
   const feedback = data[0];
-  if (!feedback) throw new Error("Your answer was not saved. Check your attempt before retrying.");
+  if (!feedback) throw new Error("Your answer was not saved. Check this attempt before retrying.");
   return feedback;
+}
+
+export async function advanceQuizAttempt(attemptId: string): Promise<number> {
+  const { data, error } = await requireSupabase().rpc("advance_quiz_attempt", {
+    _attempt_id: attemptId,
+  });
+  if (error) throw error;
+  if (!data) throw new Error("The quiz could not advance to the next question.");
+  return data;
+}
+
+export async function getQuizAttemptProgress(attemptId: string): Promise<QuizAttemptProgress> {
+  const { data, error } = await requireSupabase().rpc("get_quiz_attempt_progress", {
+    _attempt_id: attemptId,
+  });
+  if (error) throw error;
+  const progress = data[0];
+  if (!progress) throw new Error("The quiz attempt could not be resumed.");
+  if (progress.is_answered && progress.is_correct === null) {
+    throw new Error("The saved answer feedback could not be loaded.");
+  }
+  return progress;
+}
+
+export async function finalizeQuizAttempt(attemptId: string): Promise<QuizAttemptSummaryData> {
+  const { data, error } = await requireSupabase().rpc("finalize_quiz_attempt", {
+    _attempt_id: attemptId,
+  });
+  if (error) throw error;
+  const summary = data[0];
+  if (!summary) throw new Error("The quiz attempt could not be finalized.");
+  return summary;
+}
+
+export async function getQuizAttemptSummary(attemptId: string): Promise<QuizAttemptSummaryData> {
+  const { data, error } = await requireSupabase().rpc("get_quiz_attempt_summary", {
+    _attempt_id: attemptId,
+  });
+  if (error) throw error;
+  const summary = data[0];
+  if (!summary) throw new Error("Completed quiz attempt not found.");
+  return summary;
 }
 
 export async function getQuizAttemptResults(attemptId: string): Promise<QuizAttemptResultRow[]> {

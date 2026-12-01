@@ -286,15 +286,10 @@ set correct_option_indices = array[correct_option_index];
 alter table public.quiz_attempts
     add column quiz_title_snapshot text,
     add column show_explanations boolean not null default true,
-    add column show_correct_answers boolean not null default true,
-    add column time_spent_seconds integer not null default 0 check (time_spent_seconds >= 0);
+    add column show_correct_answers boolean not null default true;
 
 update public.quiz_attempts attempt
-set quiz_title_snapshot = quiz.title,
-    time_spent_seconds = case
-        when attempt.finished_at is null then 0
-        else greatest(0, floor(extract(epoch from (attempt.finished_at - attempt.started_at)))::integer)
-    end
+set quiz_title_snapshot = quiz.title
 from public.quizzes quiz
 where quiz.id = attempt.quiz_id;
 alter table public.quiz_attempts
@@ -302,7 +297,6 @@ alter table public.quiz_attempts
 
 alter table public.quiz_attempt_answers
     add column selected_option_indices integer[] not null default '{}',
-    add column answered_at timestamptz not null default now(),
     alter column selected_option_index drop not null;
 
 update public.quiz_attempt_answers
@@ -396,46 +390,6 @@ as $$
         where quiz.id = _quiz_id
             and (
                 quiz.created_by = (select auth.uid())
-                or (
-                    quiz.allow_team_editing
-                    and quiz.team_id is not null
-                    and public.get_team_role(quiz.team_id) in ('owner', 'administrator', 'coach')
-                )
-            )
-    );
-$$;
-
-create or replace function public.can_access_quiz(_quiz_id uuid)
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-    select exists (
-        select 1
-        from public.quizzes quiz
-        where quiz.id = _quiz_id
-            and (
-                quiz.created_by = (select auth.uid())
-                or (
-                    quiz.status = 'published'
-                    and (
-                        quiz.visibility = 'public'
-                        or (
-                            quiz.visibility = 'team'
-                            and quiz.team_id is not null
-                            and public.is_team_member(quiz.team_id)
-                        )
-                        or exists (
-                            select 1
-                            from public.team_quiz_assignments assignment
-                            join public.team_members member on member.team_id = assignment.team_id
-                            where assignment.quiz_id = quiz.id
-                                and member.user_id = (select auth.uid())
-                        )
-                    )
-                )
                 or (
                     quiz.allow_team_editing
                     and quiz.team_id is not null
@@ -1081,211 +1035,12 @@ begin
     update public.quiz_attempts attempt
     set finished_at = submitted_at,
         correct_count = actual_correct_count,
-        score = pg_catalog.floor(points_earned * 100.0 / points_available)::integer,
-        time_spent_seconds = greatest(
-            0,
-            floor(extract(epoch from (submitted_at - selected_attempt.started_at)))::integer
-        )
+        score = pg_catalog.floor(points_earned * 100.0 / points_available)::integer
     where attempt.id = selected_attempt.id;
 
     return query select selected_attempt.quiz_id,
         pg_catalog.floor(points_earned * 100.0 / points_available)::integer,
         actual_correct_count, selected_attempt.total_questions, submitted_at;
-end;
-$$;
-
-drop function if exists public.submit_quiz_answer(uuid, uuid, integer[]);
-create function public.submit_quiz_answer(
-    _attempt_id uuid,
-    _question_id uuid,
-    _selected_option_indices integer[],
-    _timed_out boolean default false
-)
-returns table (
-    is_correct boolean,
-    timed_out boolean,
-    explanation text,
-    correct_option_indices integer[],
-    question_position integer,
-    answered_count integer,
-    total_questions integer,
-    is_complete boolean,
-    score integer,
-    correct_count integer,
-    finished_at timestamptz,
-    time_spent_seconds integer
-)
-language plpgsql
-security definer
-set search_path = ''
-as $$
-declare
-    selected_attempt public.quiz_attempts%rowtype;
-    question_snapshot public.quiz_attempt_questions%rowtype;
-    selected_indices integer[];
-    answer_correct boolean;
-    timed_out_value boolean := false;
-    answered_total integer;
-    actual_correct_count integer;
-    points_earned integer;
-    points_available integer;
-    submitted_at timestamptz;
-    final_score integer;
-    elapsed_seconds integer;
-    question_started_at timestamptz;
-    answer_received_at timestamptz;
-begin
-    if (select auth.uid()) is null then
-        raise exception 'Sign in before submitting a quiz answer';
-    end if;
-
-    select attempt.* into selected_attempt
-    from public.quiz_attempts attempt
-    where attempt.id = _attempt_id
-        and attempt.user_id = (select auth.uid())
-    for update;
-    if not found then
-        raise exception 'Quiz attempt not found';
-    end if;
-    if selected_attempt.finished_at is not null then
-        raise exception 'This quiz attempt has already been submitted';
-    end if;
-
-    select snapshot.* into question_snapshot
-    from public.quiz_attempt_questions snapshot
-    where snapshot.attempt_id = selected_attempt.id
-        and snapshot.question_id = _question_id;
-    if not found then
-        raise exception 'This question does not belong to the quiz attempt';
-    end if;
-    if exists (
-        select 1
-        from public.quiz_attempt_questions earlier
-        where earlier.attempt_id = selected_attempt.id
-            and earlier.question_position < question_snapshot.question_position
-            and not exists (
-                select 1 from public.quiz_attempt_answers answer
-                where answer.attempt_id = selected_attempt.id
-                    and answer.question_id = earlier.question_id
-            )
-    ) then
-        raise exception 'Answer the current question before continuing';
-    end if;
-    if exists (
-        select 1 from public.quiz_attempt_answers answer
-        where answer.attempt_id = selected_attempt.id and answer.question_id = _question_id
-    ) then
-        raise exception 'This question has already been answered';
-    end if;
-
-    if question_snapshot.question_position = 1 then
-        question_started_at := selected_attempt.started_at;
-    else
-        select answer.answered_at into question_started_at
-        from public.quiz_attempt_questions earlier
-        join public.quiz_attempt_answers answer
-            on answer.attempt_id = earlier.attempt_id and answer.question_id = earlier.question_id
-        where earlier.attempt_id = selected_attempt.id
-            and earlier.question_position = question_snapshot.question_position - 1;
-    end if;
-    if question_started_at is null then
-        raise exception 'The previous question has not been answered';
-    end if;
-
-    answer_received_at := clock_timestamp();
-    timed_out_value := coalesce(
-        question_snapshot.time_limit_seconds is not null
-            and answer_received_at >= question_started_at
-                + (question_snapshot.time_limit_seconds * interval '1 second'),
-        false
-    );
-    if coalesce(_timed_out, false) and not timed_out_value then
-        raise exception 'This question timer has not expired';
-    end if;
-
-    if timed_out_value then
-        selected_indices := '{}'::integer[];
-        answer_correct := false;
-    else
-        if coalesce(pg_catalog.cardinality(_selected_option_indices), 0) < 1
-            or (
-                question_snapshot.question_type <> 'multiple_select'
-                and pg_catalog.cardinality(_selected_option_indices) <> 1
-            )
-            or exists (
-                select 1 from pg_catalog.unnest(_selected_option_indices) as selected(value)
-                where selected.value is null
-                    or selected.value < 0
-                    or selected.value >= pg_catalog.cardinality(question_snapshot.options)
-            )
-            or pg_catalog.cardinality(_selected_option_indices) <> (
-                select pg_catalog.count(distinct selected.value)::integer
-                from pg_catalog.unnest(_selected_option_indices) as selected(value)
-            ) then
-            raise exception 'Choose valid answer options for this question';
-        end if;
-
-        select pg_catalog.array_agg(selected.value order by selected.value)
-        into selected_indices
-        from pg_catalog.unnest(_selected_option_indices) as selected(value);
-        answer_correct := selected_indices = question_snapshot.correct_option_indices;
-    end if;
-
-    insert into public.quiz_attempt_answers (
-        attempt_id, question_id, selected_option_index, selected_option_indices, is_correct, answered_at
-    )
-    values (
-        selected_attempt.id,
-        question_snapshot.question_id,
-        selected_indices[1],
-        selected_indices,
-        answer_correct,
-        answer_received_at
-    );
-
-    select pg_catalog.count(*)::integer into answered_total
-    from public.quiz_attempt_answers answer
-    where answer.attempt_id = selected_attempt.id;
-
-    if answered_total = selected_attempt.total_questions then
-        select
-            pg_catalog.count(*) filter (where answer.is_correct)::integer,
-            coalesce(pg_catalog.sum(case when answer.is_correct then snapshot.point_value else 0 end), 0)::integer,
-            pg_catalog.sum(snapshot.point_value)::integer
-        into actual_correct_count, points_earned, points_available
-        from public.quiz_attempt_answers answer
-        join public.quiz_attempt_questions snapshot
-            on snapshot.attempt_id = answer.attempt_id and snapshot.question_id = answer.question_id
-        where answer.attempt_id = selected_attempt.id;
-
-        submitted_at := now();
-        final_score := pg_catalog.floor(points_earned * 100.0 / points_available)::integer;
-        elapsed_seconds := greatest(
-            0,
-            floor(extract(epoch from (submitted_at - selected_attempt.started_at)))::integer
-        );
-        update public.quiz_attempts attempt
-        set finished_at = submitted_at,
-            correct_count = actual_correct_count,
-            score = final_score,
-            time_spent_seconds = elapsed_seconds
-        where attempt.id = selected_attempt.id;
-    end if;
-
-    return query
-    select
-        answer_correct,
-        timed_out_value,
-        case when selected_attempt.show_explanations then question_snapshot.explanation else '' end,
-        null::integer[],
-        question_snapshot.question_position,
-        answered_total,
-        selected_attempt.total_questions,
-        answered_total = selected_attempt.total_questions,
-        final_score,
-        actual_correct_count,
-        submitted_at,
-        elapsed_seconds;
 end;
 $$;
 
@@ -1312,9 +1067,7 @@ returns table (
     image_path text,
     point_value integer,
     show_correct_answers boolean,
-    show_explanations boolean,
-    allow_multiple_attempts boolean,
-    time_spent_seconds integer
+    show_explanations boolean
 )
 language plpgsql
 stable
@@ -1336,13 +1089,11 @@ begin
         attempt.total_questions, attempt.finished_at, snapshot.question_id, snapshot.question_position,
         snapshot.prompt, snapshot.options, answer.selected_option_index,
         case when attempt.show_correct_answers then snapshot.correct_option_indices[1] else null end,
-        answer.is_correct,
+        case when attempt.show_correct_answers then answer.is_correct else null end,
         case when attempt.show_explanations then snapshot.explanation else '' end,
         snapshot.question_type, answer.selected_option_indices,
         case when attempt.show_correct_answers then snapshot.correct_option_indices else null end,
-        snapshot.image_path, snapshot.point_value, attempt.show_correct_answers, attempt.show_explanations,
-        quiz.allow_multiple_attempts,
-        attempt.time_spent_seconds
+        snapshot.image_path, snapshot.point_value, attempt.show_correct_answers, attempt.show_explanations
     from public.quiz_attempts attempt
     join public.quizzes quiz on quiz.id = attempt.quiz_id
     join public.quiz_attempt_questions snapshot on snapshot.attempt_id = attempt.id
@@ -1699,7 +1450,6 @@ revoke all on function public.update_quiz(
 revoke all on function public.get_quiz_editor(uuid) from public, anon, authenticated;
 revoke all on function public.start_quiz_attempt(uuid) from public, anon, authenticated;
 revoke all on function public.submit_quiz_attempt(uuid, jsonb) from public, anon, authenticated;
-revoke all on function public.submit_quiz_answer(uuid, uuid, integer[], boolean) from public, anon, authenticated;
 revoke all on function public.get_quiz_attempt_results(uuid) from public, anon, authenticated;
 revoke all on function public.get_quiz_detail(uuid) from public;
 revoke all on function public.get_public_quiz_question_preview(uuid) from public;
@@ -1717,7 +1467,7 @@ grant execute on function public.update_quiz(
 ) to authenticated;
 grant execute on function public.get_quiz_editor(uuid) to authenticated;
 grant execute on function public.start_quiz_attempt(uuid) to authenticated;
-grant execute on function public.submit_quiz_answer(uuid, uuid, integer[], boolean) to authenticated;
+grant execute on function public.submit_quiz_attempt(uuid, jsonb) to authenticated;
 grant execute on function public.get_quiz_attempt_results(uuid) to authenticated;
 grant execute on function public.get_quiz_detail(uuid) to anon, authenticated;
 grant execute on function public.get_public_quiz_question_preview(uuid) to anon, authenticated;
