@@ -1237,7 +1237,7 @@ begin
         quiz.category,
         quiz.difficulty,
         (select pg_catalog.count(*)::integer from public.quiz_questions question where question.quiz_id = quiz.id),
-        pg_catalog.greatest(
+        greatest(
             1,
             (select pg_catalog.count(*)::integer from public.quiz_questions question where question.quiz_id = quiz.id)
         ),

@@ -44,6 +44,7 @@ In the Supabase project, open **SQL Editor** and run these files in order:
 7. [`supabase/migrations/20261119000000_phase7_quiz_explorer.sql`](./supabase/migrations/20261119000000_phase7_quiz_explorer.sql) — adds quiz difficulty and preview settings, public explorer/detail/preview RPCs, category normalization, favorites, and ratings.
 8. [`supabase/migrations/20261120000000_phase8_quiz_creation.sql`](./supabase/migrations/20261120000000_phase8_quiz_creation.sql) — adds team-only visibility, quiz settings and tags, rich question types, private quiz-image storage, historical attempt snapshots, and 8-character team invitations with lookup throttling.
 9. [`supabase/migrations/20261130000000_phase9_practice_mode.sql`](./supabase/migrations/20261130000000_phase9_practice_mode.sql) — adds ordered server-validated answer submission, final scoring, and server-calculated attempt summaries.
+10. [`supabase/migrations/20261203000000_fix_quiz_detail_estimated_time.sql`](./supabase/migrations/20261203000000_fix_quiz_detail_estimated_time.sql) — fixes quiz details failing to load because PostgreSQL's `greatest` expression was incorrectly schema-qualified.
 
 If earlier migrations have already been applied, run only the migrations you have not applied yet. Do not skip Phase 2; Phase 3 and Phase 4 depend on its team tables and access helpers.
 
