@@ -22,11 +22,27 @@ export function LiveGamePage() {
   const [copied, setCopied] = useState(false);
   const [pendingOption, setPendingOption] = useState<number | null>(null);
   const lastAutoAdvancePosition = useRef<number | null>(null);
+  const serverClockAnchor = useRef<{ serverTimeMs: number; receivedAt: number } | null>(null);
+  const getEstimatedServerNow = useCallback(() => {
+    const anchor = serverClockAnchor.current;
+    return anchor
+      ? anchor.serverTimeMs + performance.now() - anchor.receivedAt
+      : Date.now();
+  }, []);
 
   const refresh = useCallback(async (showLoading = false) => {
     if (showLoading) setLoading(true);
+    const requestStartedAt = performance.now();
     try {
       const nextRows = await getLiveGameSnapshot(gameId);
+      const responseReceivedAt = performance.now();
+      const serverTimeMs = Date.parse(nextRows[0]?.server_now ?? "");
+      if (Number.isFinite(serverTimeMs)) {
+        serverClockAnchor.current = {
+          serverTimeMs: serverTimeMs + (responseReceivedAt - requestStartedAt) / 2,
+          receivedAt: responseReceivedAt,
+        };
+      }
       setRows(nextRows);
       setError(null);
     } catch (loadError) {
@@ -72,15 +88,21 @@ export function LiveGamePage() {
       setSecondsLeft(0);
       return;
     }
-    const updateTime = () => setSecondsLeft(Math.max(0, Math.ceil((deadlineMs - Date.now()) / 1000)));
+    const updateTime = () => setSecondsLeft(Math.max(0, Math.ceil((deadlineMs - getEstimatedServerNow()) / 1000)));
     updateTime();
     const timerId = window.setInterval(updateTime, 250);
     return () => window.clearInterval(timerId);
-  }, [deadlineMs, game?.status]);
+  }, [deadlineMs, game?.status, getEstimatedServerNow]);
+
+  useEffect(() => {
+    if (game?.status !== "running") return;
+    const refreshId = window.setInterval(() => { void refresh(); }, 2000);
+    return () => window.clearInterval(refreshId);
+  }, [game?.status, refresh]);
 
   useEffect(() => {
     if (!game || game.status !== "running" || secondsLeft > 0) return;
-    if (!game.question_deadline || Date.parse(game.question_deadline) > Date.now()) return;
+    if (!game.question_deadline || Date.parse(game.question_deadline) > getEstimatedServerNow()) return;
     if (lastAutoAdvancePosition.current === game.current_question_position) return;
     lastAutoAdvancePosition.current = game.current_question_position;
     void advanceLiveGame(game.game_id, game.current_question_position, true)
@@ -88,7 +110,7 @@ export function LiveGamePage() {
       .catch((advanceError: unknown) => {
         setError(advanceError instanceof Error ? advanceError.message : "The question could not be advanced.");
       });
-  }, [game, refresh, secondsLeft]);
+  }, [game, getEstimatedServerNow, refresh, secondsLeft]);
 
   async function handleStart() {
     if (!game) return;

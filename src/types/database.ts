@@ -292,6 +292,7 @@ export type LiveGameSnapshotRow = {
   question_options: string[] | null;
   question_started_at: string | null;
   question_deadline: string | null;
+  server_now: string;
   player_display_name: string | null;
   player_score: number | null;
   player_streak: number | null;

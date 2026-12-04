@@ -45,6 +45,7 @@ In the Supabase project, open **SQL Editor** and run these files in order:
 8. [`supabase/migrations/20261120000000_phase8_quiz_creation.sql`](./supabase/migrations/20261120000000_phase8_quiz_creation.sql) — adds team-only visibility, quiz settings and tags, rich question types, private quiz-image storage, historical attempt snapshots, and 8-character team invitations with lookup throttling.
 9. [`supabase/migrations/20261130000000_phase9_practice_mode.sql`](./supabase/migrations/20261130000000_phase9_practice_mode.sql) — adds ordered server-validated answer submission, final scoring, and server-calculated attempt summaries.
 10. [`supabase/migrations/20261203000000_fix_quiz_detail_estimated_time.sql`](./supabase/migrations/20261203000000_fix_quiz_detail_estimated_time.sql) — fixes quiz details failing to load because PostgreSQL's `greatest` expression was incorrectly schema-qualified.
+11. [`supabase/migrations/20261203165200_live_game_clock_sync.sql`](./supabase/migrations/20261203165200_live_game_clock_sync.sql) — provides the server clock in live-game snapshots so answer timers stay synchronized with server-side answer deadlines.
 
 If earlier migrations have already been applied, run only the migrations you have not applied yet. Do not skip Phase 2; Phase 3 and Phase 4 depend on its team tables and access helpers.
 
@@ -162,6 +163,12 @@ Correct answers are not readable through the normal quiz/question APIs or sent t
 5. Try joining a private/unassigned quiz as an account without access; it should be rejected. Confirm draft quizzes cannot be hosted.
 6. Test the lobby, question controls, timer, and final leaderboard on desktop and a narrow mobile viewport.
 
+## Test live-game timer synchronization
+
+1. Apply the live-game clock sync migration after the existing migrations, then deploy the updated frontend.
+2. Join a game from a second device whose clock differs from the host's. Confirm both countdowns stay aligned with the server and answers are accepted until the server deadline.
+3. If Realtime updates are unavailable, confirm the room still refreshes the question and timer automatically.
+
 ## Test Phase 6
 
 1. Apply the Phase 6 migration after Phases 1–5. Verify the migration updates existing live-room codes and completes successfully.
@@ -207,4 +214,4 @@ npm run build
 npm run preview
 ```
 
-The footer version is `0:02:9`; for each future website change, increment its last segment and roll over from 9 to 1 while incrementing the segment to its left.
+The footer version is `0:03:1`; for each future website change, increment its last segment and roll over from 9 to 1 while incrementing the segment to its left.
