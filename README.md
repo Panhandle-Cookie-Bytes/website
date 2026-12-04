@@ -49,6 +49,8 @@ In the Supabase project, open **SQL Editor** and run these files in order:
 12. [`supabase/migrations/20261203174500_phase10_live_game_mode.sql`](./supabase/migrations/20261203174500_phase10_live_game_mode.sql) — upgrades live games with six-character PINs, guest joining, configurable timers and scoring, safe per-question results, host controls, and reconnect support.
 13. [`supabase/migrations/20261203181300_live_game_finish_when_all_answered.sql`](./supabase/migrations/20261203181300_live_game_finish_when_all_answered.sql) — closes the question and reveals results immediately after all active players have answered.
 14. [`supabase/migrations/20261203181600_global_quiz_creation_and_unified_team_coaches.sql`](./supabase/migrations/20261203181600_global_quiz_creation_and_unified_team_coaches.sql) — lets all registered users create quizzes, removes the team quiz-creation setting, and merges administrators into the coach role with a shared four-coach cap.
+15. [`supabase/migrations/20261203183500_live_game_multi_select.sql`](./supabase/migrations/20261203183500_live_game_multi_select.sql) — adds secure select-all-that-apply scoring and results to live games.
+16. [`supabase/migrations/20261204014000_live_game_scoring_and_usernames.sql`](./supabase/migrations/20261204014000_live_game_scoring_and_usernames.sql) — adds quiz-configured, speed-weighted live-game points, hides submitted answers until results, and allows common special characters in usernames.
 
 If earlier migrations have already been applied, run only the migrations you have not applied yet. Do not skip Phase 2; Phase 3 and Phase 4 depend on its team tables and access helpers.
 
@@ -61,6 +63,8 @@ In **Authentication → URL Configuration**:
 - If you add a custom domain later, also add `https://your-domain.example/**`.
 
 In **Authentication → Providers**, enable email/password and email confirmations. To use Google or GitHub, enable each provider and configure its OAuth credentials. In the Google/GitHub developer console, use the Supabase callback URL shown in provider settings (`https://<project-ref>.supabase.co/auth/v1/callback`). Users return to `/auth/callback` after authentication.
+
+Email/password registration requires entering the same password twice. Password fields on sign-in, registration, reset, and account security screens include an eye control that reveals the password only while pressed.
 
 Enable **Anonymous Sign-Ins** in Supabase Auth so guests can join a live room without a permanent account. Guest sessions are still authenticated Supabase sessions, which lets the database associate answers with a player and restore the player after a refresh. Guests can connect Google or GitHub from the final leaderboard; OAuth providers must be enabled and the site callback URL must be allowed.
 
@@ -105,11 +109,13 @@ The signed-out homepage includes platform information, public quizzes ranked by 
 
 ### Live games
 
-- `/games` — create a room from a published quiz, set question duration, auto-advance, and speed bonuses.
+- `/games` — create a room from a published quiz, set question duration, and auto-advance.
 - `/games/join` — join with a six-character PIN and display name, with or without a permanent account. A host QR code opens this page with the PIN filled in.
 - `/games/:gameId` — manage the lobby, play synchronized questions, view per-question results, and see the final leaderboard.
 
-Hosts must use a registered account and choose a published quiz they can access. Live games currently accept multiple-choice and true/false questions; the database rejects quizzes containing other question types rather than scoring them incorrectly. Players may join as guests; a six-character PIN is validated and rate-limited on the server, and display names are unique within each room. A guest's Supabase anonymous session persists across refreshes and can be linked to Google or GitHub from the completed game's leaderboard. Hosts can remove players, reveal results, manually start the next question, end the game, and configure automatic progression. When every active player answers, the server ends the question timer and reveals results immediately; otherwise, the configured timer remains the cutoff. Timers range from 5 to 120 seconds. Speed bonuses and scoring are computed by protected database functions; correct answers and response counts stay hidden until results are revealed.
+Hosts must use a registered account and choose a published quiz they can access. Live games accept multiple-choice, true/false, and select-all-that-apply questions; image-based multiple choice remains unsupported. Players may join as guests; a six-character PIN is validated and rate-limited on the server, and display names are unique within each room. Signed-in names prefill the join form once, but players can clear or change them; the name must be nonempty to join. A guest's Supabase anonymous session persists across refreshes and can be linked to Google or GitHub from the completed game's leaderboard. Hosts can remove players, reveal results, manually start the next question, end the game, and configure automatic progression. When every active player answers, the server ends the question timer and reveals results immediately; otherwise, the configured timer remains the cutoff. Timers range from 5 to 120 seconds. Correct answers receive time-weighted points up to the per-question value set in the quiz editor; scoring is computed by protected database functions. After submitting, players see a waiting screen without their selected choice. A player's submitted choice, correct answers, and response counts remain hidden until results are revealed.
+
+Usernames are 3–24 lowercase characters and may include letters, numbers, `@`, `*`, `_`, `.`, and `-`.
 
 The migration adds `live_games` to Supabase Realtime when the standard `supabase_realtime` publication exists. The app also polls while a game is running, so temporary Realtime disconnects do not prevent state recovery. If Anonymous Sign-Ins are disabled, guests cannot join; enable the Supabase Auth setting before deploying this phase.
 
@@ -214,13 +220,14 @@ Correct answers are not readable through the normal quiz/question APIs or sent t
 
 ## Test Phase 10
 
-1. Apply the Phase 10 migration and the follow-up all-answered migration after the existing migrations, then enable Anonymous Sign-Ins in Supabase Auth.
+1. Apply the Phase 10, all-answered, and live-game multi-select migrations after the existing migrations, then enable Anonymous Sign-Ins in Supabase Auth.
 2. Host a published quiz and verify its six-character PIN, QR join link, player count, timer, auto-advance, and speed-bonus settings.
 3. Join from a signed-out browser and a second device using different display names. Verify duplicate names are rejected and a refresh reconnects the same guest player.
 4. Start the game, submit from player devices, and confirm correct answers and answer counts stay hidden until results are revealed. Verify the timer stops and results appear as soon as the last active player answers, even with time remaining.
 5. Test manual progression, automatic progression, configured question timers, host removal, and ending the game from both a question and results phase.
 6. Finish as a guest and connect a Google or GitHub identity; confirm the player remains associated with the same game result. Test with OAuth providers enabled and disabled.
 7. Disconnect or block Realtime temporarily and verify polling restores the room state. Test host and player screens on desktop and a narrow mobile viewport.
+8. Host a quiz containing a select-all-that-apply question. Choose several options on a player device and submit; verify the timer ends after every active player submits, only the submitting player sees their own selection, and the correct set and exact-match scoring appear only in results.
 
 ## Test current team and quiz permissions
 
@@ -238,4 +245,4 @@ npm run build
 npm run preview
 ```
 
-The footer version is `0:03:3`; for each future website change, increment its last segment and roll over from 9 to 1 while incrementing the segment to its left.
+The footer version is `0:03:4`; for each future website change, increment its last segment and roll over from 9 to 1 while incrementing the segment to its left.

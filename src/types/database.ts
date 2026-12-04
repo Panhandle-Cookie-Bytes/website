@@ -307,6 +307,10 @@ export type LiveGameSnapshotRow = {
   is_current_user: boolean;
   has_answered_current_question: boolean;
   own_selected_option_index: number | null;
+  own_selected_option_indices: number[] | null;
+  question_type: QuizQuestionType | null;
+  correct_option_indices: number[] | null;
+  question_point_value: number | null;
 };
 
 export interface Database {
@@ -872,7 +876,8 @@ export interface Database {
         Args: {
           _game_id: string;
           _question_position: number;
-          _selected_option_index: number;
+          _selected_option_indices: number[];
+          _selected_option_index?: number;
         };
         Returns: undefined;
       };

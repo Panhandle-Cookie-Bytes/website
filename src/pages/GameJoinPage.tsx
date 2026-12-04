@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Gamepad2 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
@@ -14,6 +14,7 @@ export function GameJoinPage() {
   const [searchParams] = useSearchParams();
   const [joinCode, setJoinCode] = useState("");
   const [displayName, setDisplayName] = useState("");
+  const displayNameTouched = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -26,8 +27,10 @@ export function GameJoinPage() {
   }, [searchParams]);
 
   useEffect(() => {
-    if (!user?.is_anonymous && profile?.display_name && !displayName) setDisplayName(profile.display_name);
-  }, [user?.is_anonymous, profile?.display_name, displayName]);
+    if (!user?.is_anonymous && profile?.display_name && !displayNameTouched.current) {
+      setDisplayName(profile.display_name);
+    }
+  }, [user?.is_anonymous, profile?.display_name]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -71,7 +74,10 @@ export function GameJoinPage() {
             id="game-display-name"
             className="form-control"
             value={displayName}
-            onChange={(event) => setDisplayName(event.target.value.slice(0, 24))}
+            onChange={(event) => {
+              displayNameTouched.current = true;
+              setDisplayName(event.target.value.slice(0, 24));
+            }}
             placeholder="Choose a name for this game"
             autoComplete="nickname"
             minLength={2}

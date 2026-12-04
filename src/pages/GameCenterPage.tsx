@@ -13,7 +13,6 @@ export function GameCenterPage() {
   const [selectedQuizId, setSelectedQuizId] = useState("");
   const [timerSeconds, setTimerSeconds] = useState(20);
   const [autoAdvance, setAutoAdvance] = useState(false);
-  const [speedBonusEnabled, setSpeedBonusEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -64,7 +63,6 @@ export function GameCenterPage() {
       const { gameId } = await createLiveGame(selectedQuizId, {
         timerSeconds,
         autoAdvance,
-        speedBonusEnabled,
       });
       navigate(`/games/${gameId}`);
     } catch (createError) {
@@ -131,10 +129,7 @@ export function GameCenterPage() {
                   <input type="checkbox" checked={autoAdvance} onChange={(event) => setAutoAdvance(event.target.checked)} />
                   <span>Automatically advance after results</span>
                 </label>
-                <label className="game-setting-toggle">
-                  <input type="checkbox" checked={speedBonusEnabled} onChange={(event) => setSpeedBonusEnabled(event.target.checked)} />
-                  <span>Enable speed bonus scoring</span>
-                </label>
+                <p className="field-hint">Correct answers earn more points when answered faster. Each question’s point value is the maximum.</p>
                 <button className="button button-primary game-form-button" type="submit" disabled={busy || !selectedQuizId}>
                   {busy ? "Creating room…" : "Create game room"} <ArrowRight size={16} aria-hidden="true" />
                 </button>

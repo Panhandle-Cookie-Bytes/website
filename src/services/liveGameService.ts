@@ -5,7 +5,6 @@ import type { Provider, User } from "@supabase/supabase-js";
 export interface LiveGameOptions {
   timerSeconds: number;
   autoAdvance: boolean;
-  speedBonusEnabled: boolean;
 }
 
 export async function createLiveGame(
@@ -13,14 +12,13 @@ export async function createLiveGame(
   options: LiveGameOptions = {
     timerSeconds: 20,
     autoAdvance: false,
-    speedBonusEnabled: false,
   },
 ): Promise<{ gameId: string; joinCode: string }> {
   const { data, error } = await requireSupabase().rpc("create_live_game", {
     _quiz_id: quizId,
     _timer_seconds: options.timerSeconds,
     _auto_advance: options.autoAdvance,
-    _speed_bonus_enabled: options.speedBonusEnabled,
+    _speed_bonus_enabled: true,
   });
   if (error) throw error;
   const result = data[0];
@@ -78,12 +76,12 @@ export async function startLiveGame(gameId: string): Promise<void> {
 export async function submitLiveGameAnswer(
   gameId: string,
   questionPosition: number,
-  selectedOptionIndex: number,
+  selectedOptionIndices: number[],
 ): Promise<void> {
   const { error } = await requireSupabase().rpc("submit_live_game_answer", {
     _game_id: gameId,
     _question_position: questionPosition,
-    _selected_option_index: selectedOptionIndex,
+    _selected_option_indices: selectedOptionIndices,
   });
   if (error) throw error;
 }

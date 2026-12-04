@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Github, Mail } from "lucide-react";
+import { PasswordField } from "../components/PasswordField";
 import { resendSignupConfirmation, signIn, signInWithProvider, signUp } from "../services/authService";
 import { supabase, supabaseConfigError } from "../lib/supabase";
 import { useAuth } from "../contexts/AuthContext";
@@ -36,6 +37,7 @@ export function AuthPage({ mode }: AuthPageProps) {
     const formData = new FormData(event.currentTarget);
     const email = String(formData.get("email") ?? "").trim().toLowerCase();
     const password = String(formData.get("password") ?? "");
+    const confirmPassword = String(formData.get("confirmPassword") ?? "");
 
     try {
       if (isSignUp) {
@@ -44,10 +46,11 @@ export function AuthPage({ mode }: AuthPageProps) {
         if (!displayName || displayName.length > 60) {
           throw new Error("Choose a display name between 1 and 60 characters.");
         }
-        if (enteredUsername && !/^[a-z0-9_]{3,24}$/.test(enteredUsername)) {
-          throw new Error("Usernames must be 3–24 characters and use only lowercase letters, numbers, or underscores.");
+        if (enteredUsername && !/^[a-z0-9@*_.-]{3,24}$/.test(enteredUsername)) {
+          throw new Error("Usernames must be 3–24 characters and use lowercase letters, numbers, or @, *, _, ., and -.");
         }
         if (password.length < 8) throw new Error("Use a password with at least 8 characters.");
+        if (password !== confirmPassword) throw new Error("The passwords don’t match.");
         const { data, error } = await signUp(email, password, displayName, enteredUsername || null, destination);
         if (error) throw error;
         if (!data.session) {
@@ -150,8 +153,8 @@ export function AuthPage({ mode }: AuthPageProps) {
               </label>
               <label className="field">
                 <span>Username <small>optional</small></span>
-                <input name="username" type="text" autoComplete="username" minLength={3} maxLength={24} pattern="[a-z0-9_]{3,24}" placeholder="your_handle" />
-                <small className="field-hint">3–24 lowercase letters, numbers, or underscores.</small>
+                <input name="username" type="text" autoComplete="username" minLength={3} maxLength={24} pattern="[a-z0-9@*_.-]{3,24}" placeholder="your_handle" />
+                <small className="field-hint">3–24 lowercase letters, numbers, or @, *, _, ., and -.</small>
               </label>
             </>
           )}
@@ -159,11 +162,23 @@ export function AuthPage({ mode }: AuthPageProps) {
             <span>Email address</span>
             <input name="email" type="email" autoComplete="email" maxLength={254} placeholder="you@example.com" required />
           </label>
-          <label className="field">
-            <span>Password</span>
-            <input name="password" type="password" autoComplete={isSignUp ? "new-password" : "current-password"} minLength={8} required />
-            {isSignUp && <small className="field-hint">At least 8 characters.</small>}
-          </label>
+          <PasswordField
+            name="password"
+            label="Password"
+            autoComplete={isSignUp ? "new-password" : "current-password"}
+            minLength={8}
+            required
+            hint={isSignUp ? "At least 8 characters." : undefined}
+          />
+          {isSignUp && (
+            <PasswordField
+              name="confirmPassword"
+              label="Confirm password"
+              autoComplete="new-password"
+              minLength={8}
+              required
+            />
+          )}
           {!isSignUp && <Link className="forgot-link" to="/forgot-password">Forgot password?</Link>}
           <button className="button button-primary button-wide" type="submit" disabled={busy || !supabase}>
             {busy ? "Please wait…" : isSignUp ? "Create account" : "Sign in"} <span aria-hidden="true">→</span>

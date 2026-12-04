@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { PasswordField } from "../components/PasswordField";
 import { sendPasswordReset } from "../services/authService";
 import { supabase, supabaseConfigError, requireSupabase } from "../lib/supabase";
 import { useAuth } from "../contexts/AuthContext";
@@ -105,8 +106,8 @@ export function ResetPasswordPage() {
         {supabaseConfigError && <p className="notice notice-error" role="alert">{supabaseConfigError}</p>}
         {message && <p className={`notice notice-${isError ? "error" : "success"}`} role={isError ? "alert" : "status"}>{message}</p>}
         <form className="form-stack" onSubmit={(event) => void handleSubmit(event)}>
-          <label className="field"><span>New password</span><input name="password" type="password" autoComplete="new-password" minLength={8} required /></label>
-          <label className="field"><span>Confirm new password</span><input name="confirmPassword" type="password" autoComplete="new-password" minLength={8} required /></label>
+          <PasswordField name="password" label="New password" autoComplete="new-password" minLength={8} required />
+          <PasswordField name="confirmPassword" label="Confirm new password" autoComplete="new-password" minLength={8} required />
           <button className="button button-primary button-wide" type="submit" disabled={busy || !supabase}>
             {busy ? "Updating…" : "Update password"} <span aria-hidden="true">→</span>
           </button>

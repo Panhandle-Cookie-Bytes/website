@@ -1,6 +1,7 @@
 import { useState, type ChangeEvent, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { Camera, Check, ExternalLink, LockKeyhole, Save, Trash2 } from "lucide-react";
+import { PasswordField } from "../components/PasswordField";
 import { ProfileAvatar } from "../components/ProfileAvatar";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase, requireSupabase } from "../lib/supabase";
@@ -44,8 +45,8 @@ export function ProfilePage() {
 
     try {
       if (!displayName || displayName.length > 60) throw new Error("Display name must be between 1 and 60 characters.");
-      if (rawUsername && !/^[a-z0-9_]{3,24}$/.test(rawUsername)) {
-        throw new Error("Usernames must be 3–24 characters and use only lowercase letters, numbers, or underscores.");
+      if (rawUsername && !/^[a-z0-9@*_.-]{3,24}$/.test(rawUsername)) {
+        throw new Error("Usernames must be 3–24 characters and use lowercase letters, numbers, or @, *, _, ., and -.");
       }
       if (bio.length > 240) throw new Error("Your bio must be 240 characters or fewer.");
       if (rawProgram && !programs.includes(rawProgram as Program)) throw new Error("Choose a valid FIRST program.");
@@ -217,7 +218,7 @@ export function ProfilePage() {
               <form className="form-stack profile-form" onSubmit={(event) => void handleProfileSave(event)}>
                 <div className="form-row">
                   <label className="field"><span>Display name</span><input name="displayName" type="text" maxLength={60} defaultValue={profile.display_name} required /></label>
-                  <label className="field"><span>Username</span><input name="username" type="text" minLength={3} maxLength={24} pattern="[a-z0-9_]{3,24}" defaultValue={profile.username ?? ""} placeholder="your_handle" /><small className="field-hint">Optional. Unique, lowercase, 3–24 characters.</small></label>
+                  <label className="field"><span>Username</span><input name="username" type="text" minLength={3} maxLength={24} pattern="[a-z0-9@*_.-]{3,24}" defaultValue={profile.username ?? ""} placeholder="your_handle" /><small className="field-hint">Optional. 3–24 lowercase letters, numbers, or @, *, _, ., and -.</small></label>
                 </div>
                 <label className="field"><span>About you <small>optional</small></span><textarea name="bio" rows={3} maxLength={240} defaultValue={profile.bio} placeholder="What are you building or learning?" /><small className="field-hint">Up to 240 characters.</small></label>
                 <div className="form-row">
@@ -236,8 +237,8 @@ export function ProfilePage() {
               <p className="panel-description">Use a unique password with at least 8 characters.</p>
               <form className="form-stack" onSubmit={(event) => void handlePasswordChange(event)}>
                 <div className="form-row">
-                  <label className="field"><span>New password</span><input name="password" type="password" autoComplete="new-password" minLength={8} required /></label>
-                  <label className="field"><span>Confirm new password</span><input name="confirmPassword" type="password" autoComplete="new-password" minLength={8} required /></label>
+                  <PasswordField name="password" label="New password" autoComplete="new-password" minLength={8} required />
+                  <PasswordField name="confirmPassword" label="Confirm new password" autoComplete="new-password" minLength={8} required />
                 </div>
                 <div className="form-actions"><span /><button className="button button-secondary" type="submit" disabled={passwordBusy}>{passwordBusy ? "Updating…" : "Update password"} <Check size={16} aria-hidden="true" /></button></div>
               </form>

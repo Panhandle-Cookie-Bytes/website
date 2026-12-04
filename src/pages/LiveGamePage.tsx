@@ -41,7 +41,8 @@ export function LiveGamePage() {
   const [realtimeError, setRealtimeError] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [copied, setCopied] = useState(false);
-  const [pendingOption, setPendingOption] = useState<number | null>(null);
+  const [selectedOptions, setSelectedOptions] = useState<number[]>([]);
+  const [pendingOptions, setPendingOptions] = useState<number[] | null>(null);
   const lastAutoAdvanceKey = useRef<string | null>(null);
   const pendingAutoAdvanceKey = useRef<string | null>(null);
   const autoAdvanceRetryAfter = useRef(0);
@@ -98,6 +99,10 @@ export function LiveGamePage() {
   }, [gameId, refresh]);
 
   const game = rows[0] ?? null;
+  useEffect(() => {
+    setSelectedOptions([]);
+  }, [game?.game_id, game?.current_question_position]);
+
   const players = useMemo(
     () => rows.filter((row) => row.player_display_name !== null),
     [rows],
@@ -223,18 +228,19 @@ export function LiveGamePage() {
     }
   }
 
-  async function handleAnswer(optionIndex: number) {
+  async function handleAnswer(optionIndices: number[]) {
     if (!game || !ownPlayer || game.status !== "running" || game.phase !== "question") return;
+    if (!optionIndices.length) return;
     setBusy(true);
-    setPendingOption(optionIndex);
+    setPendingOptions(optionIndices);
     setError(null);
     try {
-      await submitLiveGameAnswer(game.game_id, game.current_question_position, optionIndex);
+      await submitLiveGameAnswer(game.game_id, game.current_question_position, optionIndices);
       await refresh();
     } catch (answerError) {
       setError(answerError instanceof Error ? answerError.message : "Your answer could not be submitted.");
     } finally {
-      setPendingOption(null);
+      setPendingOptions(null);
       setBusy(false);
     }
   }
@@ -280,6 +286,7 @@ export function LiveGamePage() {
 
   const ownAnswerSubmitted = ownPlayer?.has_answered_current_question ?? false;
   const isHost = game.is_host;
+  const isMultiSelect = game.question_type === "multiple_select";
   const joinUrl = game.join_code
     ? `${window.location.origin}/games/join?pin=${encodeURIComponent(game.join_code)}`
     : null;
@@ -365,30 +372,64 @@ export function LiveGamePage() {
               <span style={{ width: `${Math.min(100, Math.max(0, (secondsLeft / timerProgressTotal) * 100))}%` }} />
             </div>
             <h2>{game.question_prompt}</h2>
+            {isMultiSelect && <p className="game-question-instruction">Select all that apply.</p>}
 
-            {game.phase === "question" && game.question_options && (
+            {game.phase === "question" && ownAnswerSubmitted && (
+              <div className="game-answer-waiting" role="status" aria-live="polite">
+                <span className="game-answer-waiting-icon"><Check size={23} aria-hidden="true" /></span>
+                <h3>Too fast? Hopefully that was the right answer!</h3>
+                <p>Your answer is locked in and hidden until everyone has submitted.</p>
+                <strong>Max points: {game.question_point_value ?? 1}</strong>
+                <small>Correct answers earn more when you answer faster.</small>
+              </div>
+            )}
+
+            {game.phase === "question" && game.question_options && !ownAnswerSubmitted && (
               <>
                 <div className="game-answer-options">
                   {game.question_options.map((option, index) => {
-                    const selected = ownPlayer?.own_selected_option_index === index;
+                    const selected = ownAnswerSubmitted
+                      ? (ownPlayer?.own_selected_option_indices ?? []).includes(index)
+                        || ownPlayer?.own_selected_option_index === index
+                      : isMultiSelect
+                        ? selectedOptions.includes(index)
+                        : ownPlayer?.own_selected_option_index === index;
                     return (
                       <button
                         className={`game-answer-option${selected ? " is-selected" : ""}`}
                         key={`${index}-${option}`}
                         type="button"
+                        aria-pressed={selected}
                         disabled={!ownPlayer || ownAnswerSubmitted || busy || secondsLeft === 0}
-                        onClick={() => void handleAnswer(index)}
+                        onClick={() => {
+                          if (isMultiSelect) {
+                            setSelectedOptions((current) => current.includes(index)
+                              ? current.filter((selectedIndex) => selectedIndex !== index)
+                              : [...current, index].sort((left, right) => left - right));
+                          } else {
+                            void handleAnswer([index]);
+                          }
+                        }}
                       >
                         <span className="game-option-letter">{String.fromCharCode(65 + index)}</span>
                         <span>{option}</span>
-                        {pendingOption === index && <LoaderCircle size={17} aria-label="Submitting answer" />}
-                        {selected && pendingOption === null && <Check size={17} aria-hidden="true" />}
+                        {pendingOptions?.includes(index) && <LoaderCircle size={17} aria-label="Submitting answer" />}
+                        {selected && !pendingOptions?.includes(index) && <Check size={17} aria-hidden="true" />}
                       </button>
                     );
                   })}
                 </div>
                 {!ownPlayer && !isHost && <p className="notice notice-error">You’re not registered as a player in this room.</p>}
-                {ownAnswerSubmitted && <p className="game-answer-confirmation" role="status">Answer locked in. Waiting for the host to reveal results.</p>}
+                {isMultiSelect && !isHost && !ownAnswerSubmitted && (
+                  <button
+                    className="button button-primary game-submit-answer"
+                    type="button"
+                    disabled={!ownPlayer || selectedOptions.length === 0 || busy || secondsLeft === 0}
+                    onClick={() => void handleAnswer(selectedOptions)}
+                  >
+                    {busy ? <><LoaderCircle size={16} aria-hidden="true" /> Submitting…</> : "Submit answer"}
+                  </button>
+                )}
               </>
             )}
 
@@ -397,13 +438,17 @@ export function LiveGamePage() {
                 <h3>Answer results</h3>
                 {game.question_options.map((option, index) => {
                   const count = game.answer_counts?.[index] ?? 0;
-                  const correct = game.correct_option_index === index;
+                  const correct = game.correct_option_indices?.includes(index)
+                    ?? game.correct_option_index === index;
+                  const yourAnswer = (ownPlayer?.own_selected_option_indices ?? []).includes(index)
+                    || ownPlayer?.own_selected_option_index === index;
                   return (
-                    <div className={`game-result-choice${correct ? " is-correct" : ""}`} key={`${index}-${option}`}>
+                    <div className={`game-result-choice${correct ? " is-correct" : ""}${yourAnswer ? " is-your-answer" : ""}`} key={`${index}-${option}`}>
                       <div className="game-result-choice-label">
                         <span className="game-option-letter">{String.fromCharCode(65 + index)}</span>
                         <span>{option}</span>
                         {correct && <strong>Correct</strong>}
+                        {yourAnswer && <em>Your answer</em>}
                         <small>{count}</small>
                       </div>
                       <div className="game-result-track" aria-hidden="true">

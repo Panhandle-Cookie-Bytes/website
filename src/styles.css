@@ -287,6 +287,7 @@ p { color: var(--muted); }
 .form-stack { display: grid; gap: 16px; }
 .field { display: grid; gap: 7px; color: #e5eeee; font-size: 12px; font-weight: 600; }
 .field > span { display: flex; align-items: baseline; gap: 7px; }
+.field > label { display: flex; align-items: baseline; gap: 7px; }
 .field > span small { color: #9eb3b7; font-size: 10px; font-weight: 400; }
 .field input, .field select, .field textarea {
   width: 100%;
@@ -304,6 +305,10 @@ p { color: var(--muted); }
 .field select { color-scheme: dark; }
 .field input::placeholder, .field textarea::placeholder { color: #849da1; }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: var(--teal); box-shadow: 0 0 0 3px rgba(91, 192, 190, 0.12); }
+.password-input-control { position: relative; }
+.password-input-control input { padding-right: 47px; }
+.password-visibility-button { position: absolute; top: 50%; right: 4px; display: grid; width: 38px; height: 38px; place-items: center; padding: 0; border: 0; border-radius: 6px; color: #9eb3b7; background: transparent; transform: translateY(-50%); cursor: pointer; }
+.password-visibility-button:hover, .password-visibility-button:focus-visible { color: var(--teal); background: rgba(91, 192, 190, 0.1); outline: none; }
 .field-hint { color: #9eb3b7; font-size: 10px; font-weight: 400; }
 .forgot-link { justify-self: end; margin-top: -7px; color: var(--teal); font-size: 11px; font-weight: 600; }
 .auth-switch { margin: 20px 0 0; color: var(--muted); text-align: center; font-size: 12px; }
@@ -1042,6 +1047,7 @@ p { color: var(--muted); }
 .game-timer-track { overflow: hidden; height: 4px; margin: 11px 0 23px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); }
 .game-timer-track span { display: block; height: 100%; border-radius: inherit; background: var(--teal); transition: width 180ms linear; }
 .game-question-panel > h2 { margin: 0 0 20px; font-size: clamp(21px, 3vw, 30px); line-height: 1.35; letter-spacing: -0.5px; }
+.game-question-instruction { margin: -10px 0 15px; color: var(--teal); font-size: 11px; font-weight: 600; }
 .game-answer-options { display: grid; gap: 9px; }
 .game-answer-option { display: flex; min-height: 53px; align-items: center; gap: 12px; padding: 9px 12px; border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 8px; color: #e8f0ef; background: rgba(1, 49, 50, 0.3); text-align: left; cursor: pointer; transition: background 150ms ease, border-color 150ms ease; }
 .game-answer-option:hover:not(:disabled), .game-answer-option.is-selected { border-color: rgba(91, 192, 190, 0.62); background: rgba(91, 192, 190, 0.1); }
@@ -1049,14 +1055,21 @@ p { color: var(--muted); }
 .game-answer-option > span:nth-child(2) { flex: 1; font-size: 12px; }
 .game-option-letter { display: grid; width: 28px; height: 28px; flex: 0 0 auto; place-items: center; border-radius: 7px; color: var(--teal); background: rgba(91, 192, 190, 0.1); font: 700 11px var(--display); }
 .game-answer-option > svg { flex: 0 0 auto; color: var(--teal); }
-.game-answer-confirmation { margin: 13px 0 0; color: var(--success); font-size: 11px; }
+.game-submit-answer { width: 100%; margin-top: 12px; }
+.game-answer-waiting { display: grid; min-height: 245px; align-content: center; justify-items: center; gap: 11px; padding: 28px 20px; border: 1px solid rgba(91, 192, 190, 0.26); border-radius: 12px; background: rgba(91, 192, 190, 0.06); text-align: center; }
+.game-answer-waiting-icon { display: grid; width: 48px; height: 48px; place-items: center; border-radius: 50%; color: var(--teal); background: rgba(91, 192, 190, 0.12); }
+.game-answer-waiting h3 { max-width: 420px; margin: 0; color: var(--white); font: 700 clamp(18px, 3vw, 24px) var(--display); line-height: 1.25; }
+.game-answer-waiting p, .game-answer-waiting small { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.5; }
+.game-answer-waiting strong { color: var(--teal); font: 700 15px var(--display); }
 .game-question-results { display: grid; gap: 12px; }
 .game-question-results > h3 { margin: 0 0 2px; color: var(--muted); font-size: 12px; font-weight: 600; }
 .game-result-choice { display: grid; gap: 6px; padding: 9px 10px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; background: rgba(1, 49, 50, 0.2); }
 .game-result-choice.is-correct { border-color: rgba(143, 225, 198, 0.4); background: rgba(143, 225, 198, 0.07); }
+.game-result-choice.is-your-answer { box-shadow: inset 3px 0 var(--teal); }
 .game-result-choice-label { display: flex; align-items: center; gap: 9px; min-width: 0; color: #e8f0ef; font-size: 12px; }
 .game-result-choice-label > span:nth-child(2) { flex: 1; }
 .game-result-choice-label > strong { color: var(--success); font-size: 9px; text-transform: uppercase; }
+.game-result-choice-label > em { color: var(--teal); font-size: 9px; font-style: normal; font-weight: 700; text-transform: uppercase; }
 .game-result-choice-label > small { color: var(--muted); font-size: 10px; }
 .game-result-track { overflow: hidden; height: 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.1); }
 .game-result-track span { display: block; height: 100%; border-radius: inherit; background: var(--teal); transition: width 250ms ease; }
