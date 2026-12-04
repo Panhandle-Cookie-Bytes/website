@@ -223,7 +223,7 @@ function DashboardHome({ displayName, userId, preferredProgram, profileError }: 
         </Link>
       </section>
       {canCreate === false && (
-        <p className="home-permission-note">Quiz creation is disabled for your team. Ask a team owner or administrator to enable it in team settings.</p>
+        <p className="home-permission-note">Sign in with a personal account to create quizzes.</p>
       )}
 
       <section className="home-stats-grid" aria-label="Your learning statistics">

@@ -6,7 +6,7 @@ import type {
   TeamRole,
 } from "../types/database";
 
-const TEAM_COLUMNS = "id,name,team_number,program,description,logo_url,visibility,allow_student_quiz_creation,owner_id,created_at,updated_at";
+const TEAM_COLUMNS = "id,name,team_number,program,description,logo_url,visibility,owner_id,created_at,updated_at";
 const MEMBER_COLUMNS = "team_id,user_id,role,joined_at";
 const TEAM_LOGO_BUCKET = "team-logos";
 
@@ -178,7 +178,6 @@ export async function createTeam(
     _program: changes.program,
     _description: changes.description,
     _visibility: changes.visibility,
-    _allow_student_quiz_creation: changes.allow_student_quiz_creation,
   });
   if (error) throw error;
   if (!data) throw new Error("The team was created without a team ID. Refresh and check your teams.");
@@ -193,7 +192,6 @@ export async function updateTeam(teamId: string, changes: TeamChanges): Promise<
     _program: changes.program,
     _description: changes.description,
     _visibility: changes.visibility,
-    _allow_student_quiz_creation: changes.allow_student_quiz_creation,
   });
   if (error) throw error;
 }

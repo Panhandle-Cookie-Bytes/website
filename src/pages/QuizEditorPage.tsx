@@ -349,10 +349,10 @@ export function QuizEditorPage() {
     return (
       <section className="message-page">
         <span className="eyebrow"><span className="eyebrow-mark" /> Quiz workshop</span>
-        <h1>Quiz creation isn’t enabled.</h1>
+        <h1>A personal account is required to create quizzes.</h1>
         {error
           ? <p role="alert">{error}</p>
-          : <p>Ask a team owner or administrator to enable quiz creation in team settings.</p>}
+          : <p>Sign in with a personal account to create quizzes.</p>}
         <Link className="button button-primary" to="/quizzes">Back to quizzes</Link>
       </section>
     );
@@ -521,7 +521,7 @@ export function QuizEditorPage() {
               ["allow_multiple_attempts", "Allow multiple attempts"],
               ["show_correct_answers", "Show correct answers after completion"],
               ["allow_public_duplication", "Allow public duplication"],
-              ["allow_team_editing", "Allow team coaches and administrators to edit"],
+              ["allow_team_editing", "Allow team coaches to edit"],
             ] as const).map(([field, label]) => (
               <label className="quiz-draft-toggle" key={field}>
                 <input

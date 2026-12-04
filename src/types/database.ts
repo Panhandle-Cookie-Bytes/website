@@ -9,7 +9,7 @@ export type Json =
 export type Program = "FLL" | "FTC" | "FRC" | "General FIRST";
 export type ProfileVisibility = "private" | "public";
 export type TeamVisibility = "private" | "public";
-export type TeamRole = "owner" | "administrator" | "coach" | "student";
+export type TeamRole = "owner" | "coach" | "student";
 
 export type Profile = {
   id: string;
@@ -30,7 +30,6 @@ export type Team = {
   description: string;
   logo_url: string | null;
   visibility: TeamVisibility;
-  allow_student_quiz_creation: boolean;
   owner_id: string;
   created_at: string;
   updated_at: string;
@@ -70,7 +69,6 @@ export type TeamChanges = {
   program: Program;
   description: string;
   visibility: TeamVisibility;
-  allow_student_quiz_creation: boolean;
 };
 
 export type QuizStatus = "draft" | "published";
@@ -346,7 +344,6 @@ export interface Database {
           description?: string;
           logo_url?: string | null;
           visibility?: TeamVisibility;
-          allow_student_quiz_creation?: boolean;
           owner_id: string;
           created_at?: string;
           updated_at?: string;
@@ -358,7 +355,6 @@ export interface Database {
           description?: string;
           logo_url?: string | null;
           visibility?: TeamVisibility;
-          allow_student_quiz_creation?: boolean;
           owner_id?: string;
           updated_at?: string;
         };
@@ -604,7 +600,6 @@ export interface Database {
           _program: Program;
           _description: string;
           _visibility: TeamVisibility;
-          _allow_student_quiz_creation?: boolean;
         };
         Returns: string;
       };
@@ -616,7 +611,6 @@ export interface Database {
           _program: Program;
           _description: string;
           _visibility: TeamVisibility;
-          _allow_student_quiz_creation: boolean;
         };
         Returns: undefined;
       };

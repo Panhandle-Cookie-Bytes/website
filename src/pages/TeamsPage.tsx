@@ -188,7 +188,7 @@ export function TeamJoinPage() {
       <div className="panel team-join-card">
         <span className="eyebrow"><span className="eyebrow-mark" /> Team invitation</span>
         <h1>Find your team.</h1>
-        <p>Enter the invitation code your team administrator or coach shared with you.</p>
+        <p>Enter the invitation code your team owner or coach shared with you.</p>
         {error && <p className="notice notice-error" role="alert">{error}</p>}
         <form className="form-stack" onSubmit={handleLookup}>
           <label className="field">

@@ -144,7 +144,7 @@ export function GameCenterPage() {
                 <Gamepad2 size={22} aria-hidden="true" />
                 <span>There are no published quizzes available to host.</span>
                 {canCreate && <Link className="text-link" to="/quizzes/create">Create a quiz</Link>}
-                {!permissionLoading && !canCreate && !permissionError && <span>Ask a team owner or administrator to enable quiz creation.</span>}
+                {!permissionLoading && !canCreate && !permissionError && <span>Sign in with a personal account to create quizzes.</span>}
               </div>
             )}
           </form>

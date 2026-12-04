@@ -1,6 +1,6 @@
 # Robotics Quizzes
 
-A FIRST Robotics learning platform built with React, TypeScript, Vite, and Supabase. Phase 1 provides authentication and profiles. Phase 2 adds team spaces and role-based membership. Phase 3 adds quiz authoring, discovery, team assignments, practice, scoring, and answer review. Phase 4 adds a personalized homepage dashboard. Phase 5 adds hosted live quiz rooms with synchronized questions, timed scoring, and results. Phase 6 adds team logos, configurable student quiz creation, team activity, statistics, and leaderboards. Phase 7 adds public quiz discovery, ratings, favorites, and safe question previews.
+A FIRST Robotics learning platform built with React, TypeScript, Vite, and Supabase. Phase 1 provides authentication and profiles. Phase 2 adds team spaces and role-based membership. Phase 3 adds quiz authoring, discovery, team assignments, practice, scoring, and answer review. Phase 4 adds a personalized homepage dashboard. Phase 5 adds hosted live quiz rooms with synchronized questions, timed scoring, and results. Phase 6 adds team logos, team activity, statistics, and leaderboards. Phase 7 adds public quiz discovery, ratings, favorites, and safe question previews.
 
 ## Stack and theme
 
@@ -47,6 +47,8 @@ In the Supabase project, open **SQL Editor** and run these files in order:
 10. [`supabase/migrations/20261203000000_fix_quiz_detail_estimated_time.sql`](./supabase/migrations/20261203000000_fix_quiz_detail_estimated_time.sql) — fixes quiz details failing to load because PostgreSQL's `greatest` expression was incorrectly schema-qualified.
 11. [`supabase/migrations/20261203165200_live_game_clock_sync.sql`](./supabase/migrations/20261203165200_live_game_clock_sync.sql) — provides the server clock in live-game snapshots so answer timers stay synchronized with server-side answer deadlines.
 12. [`supabase/migrations/20261203174500_phase10_live_game_mode.sql`](./supabase/migrations/20261203174500_phase10_live_game_mode.sql) — upgrades live games with six-character PINs, guest joining, configurable timers and scoring, safe per-question results, host controls, and reconnect support.
+13. [`supabase/migrations/20261203181300_live_game_finish_when_all_answered.sql`](./supabase/migrations/20261203181300_live_game_finish_when_all_answered.sql) — closes the question and reveals results immediately after all active players have answered.
+14. [`supabase/migrations/20261203181600_global_quiz_creation_and_unified_team_coaches.sql`](./supabase/migrations/20261203181600_global_quiz_creation_and_unified_team_coaches.sql) — lets all registered users create quizzes, removes the team quiz-creation setting, and merges administrators into the coach role with a shared four-coach cap.
 
 If earlier migrations have already been applied, run only the migrations you have not applied yet. Do not skip Phase 2; Phase 3 and Phase 4 depend on its team tables and access helpers.
 
@@ -107,7 +109,7 @@ The signed-out homepage includes platform information, public quizzes ranked by 
 - `/games/join` — join with a six-character PIN and display name, with or without a permanent account. A host QR code opens this page with the PIN filled in.
 - `/games/:gameId` — manage the lobby, play synchronized questions, view per-question results, and see the final leaderboard.
 
-Hosts must use a registered account and choose a published quiz they can access. Live games currently accept multiple-choice and true/false questions; the database rejects quizzes containing other question types rather than scoring them incorrectly. Players may join as guests; a six-character PIN is validated and rate-limited on the server, and display names are unique within each room. A guest's Supabase anonymous session persists across refreshes and can be linked to Google or GitHub from the completed game's leaderboard. Hosts can remove players, reveal results, manually start the next question, end the game, and configure automatic progression. Timers range from 5 to 120 seconds. Speed bonuses and scoring are computed by protected database functions; correct answers and response counts stay hidden until results are revealed.
+Hosts must use a registered account and choose a published quiz they can access. Live games currently accept multiple-choice and true/false questions; the database rejects quizzes containing other question types rather than scoring them incorrectly. Players may join as guests; a six-character PIN is validated and rate-limited on the server, and display names are unique within each room. A guest's Supabase anonymous session persists across refreshes and can be linked to Google or GitHub from the completed game's leaderboard. Hosts can remove players, reveal results, manually start the next question, end the game, and configure automatic progression. When every active player answers, the server ends the question timer and reveals results immediately; otherwise, the configured timer remains the cutoff. Timers range from 5 to 120 seconds. Speed bonuses and scoring are computed by protected database functions; correct answers and response counts stay hidden until results are revealed.
 
 The migration adds `live_games` to Supabase Realtime when the standard `supabase_realtime` publication exists. The app also polls while a game is running, so temporary Realtime disconnects do not prevent state recovery. If Anonymous Sign-Ins are disabled, guests cannot join; enable the Supabase Auth setting before deploying this phase.
 
@@ -122,7 +124,7 @@ To add creator information, edit `creators` in [`src/content/about.ts`](./src/co
 - `/teams/:teamId` — team dashboard, roster, and assigned quizzes.
 - `/teams/:teamId/settings` — team details, invitations, assignments, ownership transfer, and deletion.
 
-The creator is the team owner. Owners can appoint administrators; owners and administrators can manage team roles, settings, and team logos. Coaches can invite students, remove students, and assign published quizzes. Owners and administrators can allow students to create quizzes in team settings. Team dashboards show real roster counts, assigned-quiz activity, completion totals, active learners, and a leaderboard; students see their own recent activity, while coaches and team managers can review the team’s activity. Students can take assigned quizzes and leave. Team invitations add actual registered users, not demo members. A user who is a student in multiple teams can create quizzes if at least one of those teams allows it or they have a privileged role on another team.
+The creator is the team owner. Owners and coaches share the same team-management permissions: they can invite and remove members, manage team roles and settings, change team logos, and assign published quizzes. The owner retains sole authority to transfer ownership or delete the team. Administrators from earlier versions are migrated to coaches; teams allow at most 4 coaches and 15 students (the owner is separate from those caps). Team dashboards show real roster counts, assigned-quiz activity, completion totals, active learners, and a leaderboard; students see their own recent activity, while coaches can review the team’s activity. Team invitations add actual registered users, not demo members.
 
 ### Quizzes
 
@@ -134,7 +136,7 @@ The creator is the team owner. Owners can appoint administrators; owners and adm
 - `/quizzes/:quizId/take` — answer one question at a time, receive server-validated feedback, and continue at your own pace.
 - `/quizzes/:quizId/results/:attemptId` — see points, percentage correct, right/wrong counts, time spent, and a question-by-question review.
 
-Quizzes support up to 50 questions and 2–6 answer choices per question: multiple choice, true/false, multiple select, and image-based multiple choice. Authors can add images, explanations, point values, optional question time limits, and choose question order with drag and drop. Quiz settings include randomized ordering, attempt limits, explanations, answer visibility, public duplication, and team editing. Drafts are private to their creator. Published quizzes can be private, team-only, or public. Team-only quizzes require a selected team; public quizzes can be discovered by anyone. Quiz content is snapshotted for each attempt, so later edits do not change completed historical reviews.
+Any registered user can create quizzes, regardless of team membership or role; anonymous live-game guests cannot. Quiz creation is not a team setting. Quizzes support up to 50 questions and 2–6 answer choices per question: multiple choice, true/false, multiple select, and image-based multiple choice. Authors can add images, explanations, point values, optional question time limits, and choose question order with drag and drop. Quiz settings include randomized ordering, attempt limits, explanations, answer visibility, public duplication, and team editing. Drafts are private to their creator. Published quizzes can be private, team-only, or public. Team-only quizzes require a selected team; public quizzes can be discovered by anyone. Quiz content is snapshotted for each attempt, so later edits do not change completed historical reviews.
 
 The public explorer shows only published public quizzes. Quiz cards and details display creator attribution (respecting profile visibility), public associated teams, question count, estimated time, plays, favorites, and community ratings. Signed-in users can save quizzes and rate public quizzes from one to five stars. Correct answers and explanations are never returned by public quiz details or preview functions. Practice answers are checked and scored by protected database functions; client-side code never submits a score.
 
@@ -146,7 +148,7 @@ Correct answers are not readable through the normal quiz/question APIs or sent t
 2. Create a quiz with several choices and an explanation. Save it as a draft; verify it is not publicly discoverable.
 3. Publish the quiz publicly and confirm it appears in the quiz library. Use a second account to practice and review its score and answers.
 4. Create a private published quiz. Verify another account cannot open it before it is assigned.
-5. As a team coach/owner/administrator, assign a published quiz to a team and set an optional due date. Confirm team members can open and complete it; remove the assignment and verify access is removed.
+5. As a team coach or owner, assign a published quiz to a team and set an optional due date. Confirm team members can open and complete it; remove the assignment and verify access is removed.
 6. Attempt to edit a quiz after a submission; the database should reject changing its question set.
 7. Test quiz creation, discovery, assignment, practice, and About Us on desktop and mobile layouts.
 
@@ -176,10 +178,10 @@ Correct answers are not readable through the normal quiz/question APIs or sent t
 ## Test Phase 6
 
 1. Apply the Phase 6 migration after Phases 1–5. Verify the migration updates existing live-room codes and completes successfully.
-2. As a team owner or administrator, upload and remove a JPG, PNG, or WebP team logo. Confirm it appears on the team dashboard and team list, and that students cannot change it.
-3. In team settings, toggle student quiz creation. As a student, verify the create actions and direct create page reflect the setting; verify the database rejects a create request when disabled.
+2. As a team owner or coach, upload and remove a JPG, PNG, or WebP team logo. Confirm it appears on the team dashboard and team list, and that students cannot change it.
+3. Test the initial Phase 6 student quiz-creation setting only if verifying this migration before applying the final permissions migration below; the final migration removes this setting.
 4. Complete assigned quizzes as multiple real team members. Confirm team statistics, recent activity, and leaderboard update with database results; students should only see their own activity.
-5. Test team member, coach, and administrator limits and role permissions. Confirm students cannot manage team settings or the roster.
+5. Verify the initial 15-student and 4-coach limits, team settings, and roster permissions. The follow-up migration below makes coaches and former administrators equivalent.
 6. Create a live game and verify its code is exactly 8 characters from the unambiguous alphabet; join using the code. Confirm older active game rooms show their new code after migration.
 
 ## Test Phase 7
@@ -195,7 +197,7 @@ Correct answers are not readable through the normal quiz/question APIs or sent t
 ## Test Phase 8
 
 1. Apply the Phase 8 migration after Phases 1–7. Confirm old invitation codes are deactivated and the lookup-throttling table and quiz image bucket are created.
-2. Generate an invitation as a coach or administrator. Confirm it is 8 characters, works when entered with either case, and the same role’s prior code stops working. Verify excessive lookup attempts are throttled.
+2. Generate an invitation as a coach. Confirm it is 8 characters, works when entered with either case, and the same role’s prior code stops working. Verify excessive lookup attempts are throttled.
 3. Create and edit private, team-only, and public quizzes. Confirm team-only quizzes require a team and only its members can access them.
 4. Create each supported question type, including a question image, multiple correct answers, per-question points, and optional timing. Reorder and duplicate questions, preview without answer keys, save a draft, and publish.
 5. Change quiz content after completing an attempt. Confirm the old result still reflects its saved question snapshot.
@@ -212,13 +214,21 @@ Correct answers are not readable through the normal quiz/question APIs or sent t
 
 ## Test Phase 10
 
-1. Apply the Phase 10 migration after the existing migrations, then enable Anonymous Sign-Ins in Supabase Auth.
+1. Apply the Phase 10 migration and the follow-up all-answered migration after the existing migrations, then enable Anonymous Sign-Ins in Supabase Auth.
 2. Host a published quiz and verify its six-character PIN, QR join link, player count, timer, auto-advance, and speed-bonus settings.
 3. Join from a signed-out browser and a second device using different display names. Verify duplicate names are rejected and a refresh reconnects the same guest player.
-4. Start the game, submit from player devices, and confirm correct answers and answer counts stay hidden until results are revealed. Check per-question feedback and leaderboard updates.
+4. Start the game, submit from player devices, and confirm correct answers and answer counts stay hidden until results are revealed. Verify the timer stops and results appear as soon as the last active player answers, even with time remaining.
 5. Test manual progression, automatic progression, configured question timers, host removal, and ending the game from both a question and results phase.
 6. Finish as a guest and connect a Google or GitHub identity; confirm the player remains associated with the same game result. Test with OAuth providers enabled and disabled.
 7. Disconnect or block Realtime temporarily and verify polling restores the room state. Test host and player screens on desktop and a narrow mobile viewport.
+
+## Test current team and quiz permissions
+
+1. Apply the final team/quiz permissions migration after all earlier migrations. If it reports a team with more than four coaches and administrators combined, reduce that team’s leadership roster before retrying; the migration stops rather than silently removing members.
+2. Sign in with an ordinary registered account that is not on a team. Create, save, and publish a quiz. Confirm an anonymous live-game guest cannot create a quiz.
+3. As a former administrator, verify the roster now shows Coach. Confirm coaches and owners can invite coaches or students, change non-owner roles, remove any non-owner member, edit team settings, manage logos, and assign quizzes.
+4. Confirm the coach limit remains 4, including former administrators, and the student limit remains 15. Transfer ownership to a coach and to a student; verify the former owner becomes a coach and that the four-coach cap is preserved.
+5. Verify the team creation/settings forms no longer show a student quiz-creation option and students can create quizzes without any team-level permission.
 
 Run local code checks:
 
@@ -228,4 +238,4 @@ npm run build
 npm run preview
 ```
 
-The footer version is `0:03:2`; for each future website change, increment its last segment and roll over from 9 to 1 while incrementing the segment to its left.
+The footer version is `0:03:3`; for each future website change, increment its last segment and roll over from 9 to 1 while incrementing the segment to its left.

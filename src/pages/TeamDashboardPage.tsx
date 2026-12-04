@@ -19,7 +19,7 @@ import {
 import type { TeamRole } from "../types/database";
 
 function roleLabel(role: TeamRole) {
-  return role === "administrator" ? "Administrator" : role[0].toUpperCase() + role.slice(1);
+  return role[0].toUpperCase() + role.slice(1);
 }
 
 export function TeamDashboardPage() {
@@ -77,8 +77,8 @@ export function TeamDashboardPage() {
 
   const currentMember = details?.members.find((member) => member.user_id === user?.id);
   const role = currentMember?.role;
-  const canManageRoles = role === "owner" || role === "administrator";
-  const canInvite = role === "owner" || role === "administrator" || role === "coach";
+  const canManageRoles = role === "owner" || role === "coach";
+  const canInvite = canManageRoles;
 
   async function handleRoleChange(memberId: string, newRole: Exclude<TeamRole, "owner">) {
     setBusyMember(memberId);
@@ -184,7 +184,7 @@ export function TeamDashboardPage() {
               Invite members <ArrowRight size={15} aria-hidden="true" />
             </Link>
           )}
-          {(role === "owner" || role === "administrator" || role === "coach") && (
+          {canManageRoles && (
             <Link className="button button-secondary" to={`/teams/${team.id}/settings`}>
               <Settings size={15} aria-hidden="true" /> Team settings
             </Link>
@@ -273,13 +273,8 @@ export function TeamDashboardPage() {
             {members.map((member) => {
               const isCurrentUser = member.user_id === user?.id;
               const canChange = canManageRoles
-                && member.role !== "owner"
-                && (role === "owner" || member.role !== "administrator" || isCurrentUser);
-              const canRemove = member.role !== "owner" && (
-                role === "owner"
-                || (role === "administrator" && member.role !== "administrator")
-                || (role === "coach" && member.role === "student")
-              );
+                && member.role !== "owner";
+              const canRemove = canManageRoles && member.role !== "owner";
               return (
                 <article className="roster-row" key={member.user_id}>
                   <span className="roster-avatar" aria-hidden="true">
@@ -300,9 +295,6 @@ export function TeamDashboardPage() {
                       disabled={busyMember === member.user_id}
                       onChange={(event) => void handleRoleChange(member.user_id, event.target.value as Exclude<TeamRole, "owner">)}
                     >
-                      {(role === "owner" || member.role === "administrator") && (
-                        <option value="administrator">Administrator</option>
-                      )}
                       <option value="coach">Coach</option>
                       <option value="student">Student</option>
                     </select>

@@ -74,7 +74,7 @@ export function QuizzesPage() {
       {error && <p className="notice notice-error" role="alert">{error}</p>}
       {permissionError && <p className="notice notice-error" role="alert">Quiz-creation access couldn’t be checked: {permissionError}</p>}
       {!permissionLoading && !canCreate && !permissionError && (
-        <p className="home-permission-note">Quiz creation is disabled for your team. Ask a team owner or administrator to enable it in team settings.</p>
+        <p className="home-permission-note">Sign in with a personal account to create quizzes.</p>
       )}
 
       <div className="quiz-library-stats">
@@ -156,8 +156,8 @@ export function QuizzesPage() {
             {search || programFilter !== "all"
               ? "Try a different search or program."
               : canCreate
-                ? "Create the first quiz for your team, or ask a coach to assign one."
-                : "Ask a team owner or administrator to enable quiz creation, or ask a coach to assign a quiz."}
+                ? "Create your first quiz, or ask a coach to assign one."
+                : "Sign in with a personal account to create quizzes, or ask a coach to assign one."}
           </p>
           {!search && programFilter === "all" && canCreate && (
             <Link className="button button-primary" to="/quizzes/create">Create a quiz</Link>

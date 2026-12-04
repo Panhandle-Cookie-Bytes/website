@@ -66,8 +66,8 @@ export function TeamSettingsPage() {
 
   const currentMember = details?.members.find((member) => member.user_id === user?.id);
   const role = currentMember?.role;
-  const canEditSettings = role === "owner" || role === "administrator";
-  const canManageInvitations = canEditSettings || role === "coach";
+  const canEditSettings = role === "owner" || role === "coach";
+  const canManageInvitations = canEditSettings;
   const activeInvitations = invitations.filter((invitation) => invitation.is_active);
 
   async function handleSave(changes: TeamChanges) {
@@ -173,14 +173,14 @@ export function TeamSettingsPage() {
     event.preventDefault();
     const newOwnerId = String(new FormData(event.currentTarget).get("newOwner") ?? "");
     const newOwnerName = details?.members.find(({ user_id }) => user_id === newOwnerId)?.profile?.display_name;
-    if (!newOwnerId || !window.confirm(`Transfer team ownership to ${newOwnerName ?? "this member"}? You will become an administrator.`)) return;
+    if (!newOwnerId || !window.confirm(`Transfer team ownership to ${newOwnerName ?? "this member"}? You will become a coach.`)) return;
     setBusy(true);
     setError(null);
     setMessage(null);
     try {
       await transferTeamOwnership(teamId, newOwnerId);
       await loadPage();
-      setMessage("Ownership transferred. You are now an administrator.");
+      setMessage("Ownership transferred. You are now a coach.");
     } catch (transferError) {
       setError(transferError instanceof Error ? transferError.message : "Could not transfer ownership.");
     } finally {
@@ -218,7 +218,7 @@ export function TeamSettingsPage() {
       <section className="message-page">
         <span className="eyebrow"><span className="eyebrow-mark" /> Team permissions</span>
         <h1>These settings are limited.</h1>
-        <p>Only team owners, administrators, and coaches can manage team invitations or settings.</p>
+        <p>Only team owners and coaches can manage team invitations or settings.</p>
         <Link className="button button-primary" to={`/teams/${teamId}`}>Back to the team</Link>
       </section>
     );
@@ -249,7 +249,7 @@ export function TeamSettingsPage() {
               : <span className="team-logo-preview team-logo-placeholder" aria-hidden="true">{details.team.name.slice(0, 1).toUpperCase()}</span>}
             <div className="team-logo-settings-copy">
               <strong>{details.team.logo_url ? "Current team logo" : "No team logo uploaded"}</strong>
-              <p>JPG, PNG, or WebP. Maximum 3 MB. Owners and administrators can change this image.</p>
+              <p>JPG, PNG, or WebP. Maximum 3 MB. Owners and coaches can change this image.</p>
             </div>
             <label className="button button-secondary button-small upload-button">
               <Camera size={15} aria-hidden="true" /> {logoBusy ? "Uploading…" : "Upload logo"}
@@ -371,7 +371,7 @@ export function TeamSettingsPage() {
             <div><span className="eyebrow">Ownership</span><h2>Transfer team ownership</h2></div>
             <span className="security-icon"><Shield size={18} aria-hidden="true" /></span>
           </div>
-          <p className="panel-description">The new owner becomes responsible for the team. You’ll remain an administrator.</p>
+          <p className="panel-description">The new owner becomes responsible for the team. You’ll remain a coach.</p>
           {ownerCandidates.length ? (
             <form className="form-row ownership-form" onSubmit={(event) => void handleTransfer(event)}>
               <label className="field">
