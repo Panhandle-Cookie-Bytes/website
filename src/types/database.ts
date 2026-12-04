@@ -277,6 +277,7 @@ export type TeamQuizAssignment = {
 };
 
 export type LiveGameStatus = "lobby" | "running" | "completed" | "cancelled";
+export type LiveGamePhase = "question" | "results";
 
 export type LiveGameSnapshotRow = {
   game_id: string;
@@ -292,6 +293,15 @@ export type LiveGameSnapshotRow = {
   question_options: string[] | null;
   question_started_at: string | null;
   question_deadline: string | null;
+  player_id: string | null;
+  phase: LiveGamePhase;
+  timer_seconds: number;
+  auto_advance: boolean;
+  speed_bonus_enabled: boolean;
+  results_deadline: string | null;
+  answer_counts: number[] | null;
+  correct_option_index: number | null;
+  your_answer_correct: boolean | null;
   server_now: string;
   player_display_name: string | null;
   player_score: number | null;
@@ -844,11 +854,16 @@ export interface Database {
         }[];
       };
       create_live_game: {
-        Args: { _quiz_id: string };
+        Args: {
+          _quiz_id: string;
+          _timer_seconds?: number;
+          _auto_advance?: boolean;
+          _speed_bonus_enabled?: boolean;
+        };
         Returns: { game_id: string; join_code: string }[];
       };
       join_live_game: {
-        Args: { _join_code: string };
+        Args: { _join_code: string; _display_name: string };
         Returns: string;
       };
       get_live_game_snapshot: {
@@ -874,6 +889,14 @@ export interface Database {
           _expired_only?: boolean;
         };
         Returns: boolean;
+      };
+      end_live_game: {
+        Args: { _game_id: string };
+        Returns: undefined;
+      };
+      remove_live_game_player: {
+        Args: { _game_id: string; _player_id: string };
+        Returns: undefined;
       };
       cancel_live_game: {
         Args: { _game_id: string };

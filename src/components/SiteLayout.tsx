@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 
-const APP_VERSION = "0:03:1";
+const APP_VERSION = "0:03:2";
 
 export function SiteLayout() {
   const { user, profile, signOut } = useAuth();
@@ -53,7 +53,7 @@ export function SiteLayout() {
             <NavLink to="/" end onClick={closeMenu}>Home</NavLink>
             <NavLink to="/explore" onClick={closeMenu}>Explore quizzes</NavLink>
             <NavLink to="/about" onClick={closeMenu}>About us</NavLink>
-            {user ? (
+            {user && !user.is_anonymous ? (
               <>
                 <NavLink to="/quizzes" onClick={closeMenu}>My quizzes</NavLink>
                 <NavLink to="/games" onClick={closeMenu}>Live games</NavLink>
@@ -65,14 +65,19 @@ export function SiteLayout() {
               </>
             ) : (
               <>
-                <NavLink to="/sign-in" onClick={closeMenu}>Sign in</NavLink>
-                <Link className="button button-primary nav-cta" to="/sign-up" onClick={closeMenu}>
-                  Create account <ArrowRight size={16} aria-hidden="true" />
-                </Link>
+                <NavLink to="/games/join" onClick={closeMenu}>Join a game</NavLink>
+                {!user && (
+                  <>
+                    <NavLink to="/sign-in" onClick={closeMenu}>Sign in</NavLink>
+                    <Link className="button button-primary nav-cta" to="/sign-up" onClick={closeMenu}>
+                      Create account <ArrowRight size={16} aria-hidden="true" />
+                    </Link>
+                  </>
+                )}
               </>
             )}
           </nav>
-          {user && (
+          {user && !user.is_anonymous && (
             <Link className="account-chip" to="/profile" aria-label="Open your profile">
               <span className="account-chip-avatar" aria-hidden="true">
                 {(profile?.display_name || user.email || "A").slice(0, 1).toUpperCase()}

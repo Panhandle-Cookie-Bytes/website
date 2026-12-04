@@ -1,21 +1,64 @@
 import { requireSupabase } from "../lib/supabase";
 import type { LiveGameSnapshotRow } from "../types/database";
+import type { Provider, User } from "@supabase/supabase-js";
 
-export async function createLiveGame(quizId: string): Promise<{ gameId: string; joinCode: string }> {
-  const { data, error } = await requireSupabase().rpc("create_live_game", { _quiz_id: quizId });
+export interface LiveGameOptions {
+  timerSeconds: number;
+  autoAdvance: boolean;
+  speedBonusEnabled: boolean;
+}
+
+export async function createLiveGame(
+  quizId: string,
+  options: LiveGameOptions = {
+    timerSeconds: 20,
+    autoAdvance: false,
+    speedBonusEnabled: false,
+  },
+): Promise<{ gameId: string; joinCode: string }> {
+  const { data, error } = await requireSupabase().rpc("create_live_game", {
+    _quiz_id: quizId,
+    _timer_seconds: options.timerSeconds,
+    _auto_advance: options.autoAdvance,
+    _speed_bonus_enabled: options.speedBonusEnabled,
+  });
   if (error) throw error;
   const result = data[0];
   if (!result) throw new Error("The game room was not created. Check your game list before retrying.");
   return { gameId: result.game_id, joinCode: result.join_code };
 }
 
-export async function joinLiveGame(joinCode: string): Promise<string> {
+export async function ensureLiveGameSession(): Promise<User> {
+  const client = requireSupabase();
+  const { data: sessionData, error: sessionError } = await client.auth.getSession();
+  if (sessionError) throw sessionError;
+  if (sessionData.session?.user) return sessionData.session.user;
+
+  const { data, error } = await client.auth.signInAnonymously();
+  if (error) throw error;
+  if (!data.user) throw new Error("Could not start a guest session. Please try again.");
+  return data.user;
+}
+
+export async function joinLiveGame(joinCode: string, displayName: string): Promise<string> {
+  await ensureLiveGameSession();
   const { data, error } = await requireSupabase().rpc("join_live_game", {
     _join_code: joinCode.trim().toUpperCase(),
+    _display_name: displayName.trim(),
   });
   if (error) throw error;
   if (!data) throw new Error("The game could not be joined. Check the code and try again.");
   return data;
+}
+
+export async function linkLiveGameAccount(gameId: string, provider: Provider): Promise<void> {
+  const redirectTo = new URL("/auth/callback", window.location.origin);
+  redirectTo.searchParams.set("next", `/games/${gameId}`);
+  const { error } = await requireSupabase().auth.linkIdentity({
+    provider,
+    options: { redirectTo: redirectTo.toString() },
+  });
+  if (error) throw error;
 }
 
 export async function getLiveGameSnapshot(gameId: string): Promise<LiveGameSnapshotRow[]> {
@@ -61,5 +104,18 @@ export async function advanceLiveGame(
 
 export async function cancelLiveGame(gameId: string): Promise<void> {
   const { error } = await requireSupabase().rpc("cancel_live_game", { _game_id: gameId });
+  if (error) throw error;
+}
+
+export async function endLiveGame(gameId: string): Promise<void> {
+  const { error } = await requireSupabase().rpc("end_live_game", { _game_id: gameId });
+  if (error) throw error;
+}
+
+export async function removeLiveGamePlayer(gameId: string, playerId: string): Promise<void> {
+  const { error } = await requireSupabase().rpc("remove_live_game_player", {
+    _game_id: gameId,
+    _player_id: playerId,
+  });
   if (error) throw error;
 }

@@ -1,11 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Check, Clipboard, Crown, LoaderCircle, Radio, RefreshCw, Timer, Trophy, UsersRound } from "lucide-react";
+import {
+  ArrowLeft,
+  Check,
+  Clipboard,
+  Crown,
+  LoaderCircle,
+  Radio,
+  RefreshCw,
+  Timer,
+  Trophy,
+  UserRoundX,
+  UsersRound,
+} from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
+import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
 import {
   advanceLiveGame,
   cancelLiveGame,
+  endLiveGame,
   getLiveGameSnapshot,
+  linkLiveGameAccount,
+  removeLiveGamePlayer,
   startLiveGame,
   submitLiveGameAnswer,
 } from "../services/liveGameService";
@@ -13,15 +30,21 @@ import type { LiveGameSnapshotRow } from "../types/database";
 
 export function LiveGamePage() {
   const { gameId = "" } = useParams();
+  const { user } = useAuth();
   const [rows, setRows] = useState<LiveGameSnapshotRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [removingPlayerId, setRemovingPlayerId] = useState<string | null>(null);
+  const [linkingProvider, setLinkingProvider] = useState<"google" | "github" | null>(null);
+  const [linkMessage, setLinkMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [realtimeError, setRealtimeError] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState(0);
   const [copied, setCopied] = useState(false);
   const [pendingOption, setPendingOption] = useState<number | null>(null);
-  const lastAutoAdvancePosition = useRef<number | null>(null);
+  const lastAutoAdvanceKey = useRef<string | null>(null);
+  const pendingAutoAdvanceKey = useRef<string | null>(null);
+  const autoAdvanceRetryAfter = useRef(0);
   const serverClockAnchor = useRef<{ serverTimeMs: number; receivedAt: number } | null>(null);
   const getEstimatedServerNow = useCallback(() => {
     const anchor = serverClockAnchor.current;
@@ -68,7 +91,7 @@ export function LiveGamePage() {
         if (status === "SUBSCRIBED") {
           setRealtimeError(null);
         } else if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
-          setRealtimeError("Live updates are unavailable. Use Refresh to check the room state.");
+          setRealtimeError("Live updates are unavailable. The room will keep checking for updates.");
         }
       });
     return () => { void client.removeChannel(channel); };
@@ -81,7 +104,10 @@ export function LiveGamePage() {
   );
   const ownPlayer = players.find((player) => player.is_current_user) ?? null;
   const answeredCount = players.filter((player) => player.has_answered_current_question).length;
-  const deadlineMs = game?.question_deadline ? Date.parse(game.question_deadline) : null;
+  const activeDeadline = game?.phase === "results"
+    ? game.results_deadline
+    : game?.question_deadline;
+  const deadlineMs = activeDeadline ? Date.parse(activeDeadline) : null;
 
   useEffect(() => {
     if (!deadlineMs || game?.status !== "running") {
@@ -101,14 +127,29 @@ export function LiveGamePage() {
   }, [game?.status, refresh]);
 
   useEffect(() => {
-    if (!game || game.status !== "running" || secondsLeft > 0) return;
-    if (!game.question_deadline || Date.parse(game.question_deadline) > getEstimatedServerNow()) return;
-    if (lastAutoAdvancePosition.current === game.current_question_position) return;
-    lastAutoAdvancePosition.current = game.current_question_position;
+    if (!game || game.status !== "running" || !game.auto_advance || secondsLeft > 0) return;
+    const expiredAt = game.phase === "results" ? game.results_deadline : game.question_deadline;
+    if (!expiredAt || Date.parse(expiredAt) > getEstimatedServerNow()) return;
+    const advanceKey = `${game.game_id}:${game.current_question_position}:${game.phase}`;
+    if (lastAutoAdvanceKey.current === advanceKey
+      || pendingAutoAdvanceKey.current === advanceKey
+      || performance.now() < autoAdvanceRetryAfter.current) return;
+    pendingAutoAdvanceKey.current = advanceKey;
     void advanceLiveGame(game.game_id, game.current_question_position, true)
-      .then(() => refresh())
+      .then((advanced) => {
+        if (advanced) {
+          lastAutoAdvanceKey.current = advanceKey;
+          return refresh();
+        }
+        autoAdvanceRetryAfter.current = performance.now() + 800;
+        return undefined;
+      })
       .catch((advanceError: unknown) => {
-        setError(advanceError instanceof Error ? advanceError.message : "The question could not be advanced.");
+        setError(advanceError instanceof Error ? advanceError.message : "The game could not advance automatically.");
+        autoAdvanceRetryAfter.current = performance.now() + 1500;
+      })
+      .finally(() => {
+        if (pendingAutoAdvanceKey.current === advanceKey) pendingAutoAdvanceKey.current = null;
       });
   }, [game, getEstimatedServerNow, refresh, secondsLeft]);
 
@@ -154,8 +195,36 @@ export function LiveGamePage() {
     }
   }
 
+  async function handleEndGame() {
+    if (!game) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await endLiveGame(game.game_id);
+      await refresh();
+    } catch (endError) {
+      setError(endError instanceof Error ? endError.message : "Could not end the game.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleRemovePlayer(playerId: string) {
+    if (!game) return;
+    setRemovingPlayerId(playerId);
+    setError(null);
+    try {
+      await removeLiveGamePlayer(game.game_id, playerId);
+      await refresh();
+    } catch (removeError) {
+      setError(removeError instanceof Error ? removeError.message : "Could not remove that player.");
+    } finally {
+      setRemovingPlayerId(null);
+    }
+  }
+
   async function handleAnswer(optionIndex: number) {
-    if (!game || !ownPlayer || game.status !== "running") return;
+    if (!game || !ownPlayer || game.status !== "running" || game.phase !== "question") return;
     setBusy(true);
     setPendingOption(optionIndex);
     setError(null);
@@ -178,7 +247,21 @@ export function LiveGamePage() {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 1800);
     } catch (copyError) {
-      setError(copyError instanceof Error ? `Could not copy the game code: ${copyError.message}` : "Could not copy the game code.");
+      setError(copyError instanceof Error ? `Could not copy the game PIN: ${copyError.message}` : "Could not copy the game PIN.");
+    }
+  }
+
+  async function handleLinkAccount(provider: "google" | "github") {
+    if (!game) return;
+    setLinkingProvider(provider);
+    setLinkMessage(null);
+    setError(null);
+    try {
+      await linkLiveGameAccount(game.game_id, provider);
+      setLinkMessage(`Continue with ${provider === "google" ? "Google" : "GitHub"} to connect your account.`);
+    } catch (linkError) {
+      setError(linkError instanceof Error ? linkError.message : "Could not connect your account.");
+      setLinkingProvider(null);
     }
   }
 
@@ -190,17 +273,22 @@ export function LiveGamePage() {
     return (
       <section className="account-page game-room-page">
         <p className="notice notice-error" role="alert">{error ?? "This game is unavailable."}</p>
-        <Link className="button button-secondary" to="/games"><ArrowLeft size={16} aria-hidden="true" /> Back to games</Link>
+        <Link className="button button-secondary" to="/games/join"><ArrowLeft size={16} aria-hidden="true" /> Join a game</Link>
       </section>
     );
   }
 
   const ownAnswerSubmitted = ownPlayer?.has_answered_current_question ?? false;
   const isHost = game.is_host;
+  const joinUrl = game.join_code
+    ? `${window.location.origin}/games/join?pin=${encodeURIComponent(game.join_code)}`
+    : null;
+  const timerProgressTotal = game.phase === "results" ? 5 : game.timer_seconds;
+  const maxAnswerCount = Math.max(1, ...(game.answer_counts ?? []));
 
   return (
-    <section className="account-page game-room-page">
-      <Link className="text-link game-back-link" to="/games"><ArrowLeft size={15} aria-hidden="true" /> Games</Link>
+    <section className={`account-page game-room-page${isHost ? " game-room-host" : ""}`}>
+      <Link className="text-link game-back-link" to={isHost ? "/games" : "/games/join"}><ArrowLeft size={15} aria-hidden="true" /> {isHost ? "Games" : "Join games"}</Link>
       <header className="game-room-heading">
         <div>
           <span className="eyebrow"><span className="eyebrow-mark" /> {isHost ? "Host room" : "Player room"}</span>
@@ -226,19 +314,28 @@ export function LiveGamePage() {
             <div className="game-card-icon"><Radio size={21} aria-hidden="true" /></div>
             <div>
               <h2>{isHost ? "Your room is ready" : "You’re in the lobby"}</h2>
-              <p>{isHost ? "Share the code with players who can access this quiz, then start when everyone is ready." : "Wait for the host to start the game. Keep this page open for live updates."}</p>
+              <p>{isHost ? "Share the PIN or QR code with players. Anyone with the PIN can join as a guest." : "Wait for the host to start. Your guest session reconnects if you refresh this page."}</p>
             </div>
           </div>
           {isHost && game.join_code && (
-            <div className="game-code-share">
-              <div><span>Join code</span><strong>{game.join_code}</strong></div>
-              <button className="button button-secondary" type="button" onClick={() => void handleCopyCode()}>
-                {copied ? <Check size={16} aria-hidden="true" /> : <Clipboard size={16} aria-hidden="true" />}
-                {copied ? "Copied" : "Copy code"}
-              </button>
+            <div className="game-share-layout">
+              <div className="game-code-share">
+                <div><span>Game PIN</span><strong>{game.join_code}</strong></div>
+                <button className="button button-secondary" type="button" onClick={() => void handleCopyCode()}>
+                  {copied ? <Check size={16} aria-hidden="true" /> : <Clipboard size={16} aria-hidden="true" />}
+                  {copied ? "Copied" : "Copy PIN"}
+                </button>
+              </div>
+              {joinUrl && (
+                <div className="game-qr-panel">
+                  <QRCodeSVG value={joinUrl} size={160} level="M" title={`Join ${game.quiz_title}`} />
+                  <span>Scan to join</span>
+                </div>
+              )}
             </div>
           )}
-          <PlayerList players={players} />
+          <div className="game-roster-heading"><h3>Players</h3><span>{players.length} joined</span></div>
+          <PlayerList players={players} canRemove={isHost} removingPlayerId={removingPlayerId} onRemove={(id) => void handleRemovePlayer(id)} />
           {isHost ? (
             <div className="game-host-actions">
               <button className="button button-secondary" type="button" disabled={busy} onClick={() => void handleCancel()}>
@@ -255,52 +352,96 @@ export function LiveGamePage() {
       )}
 
       {game.status === "running" && (
-        <div className="game-play-layout">
+        <div className={`game-play-layout${isHost ? " game-play-host" : ""}`}>
           <section className="account-panel panel game-question-panel">
             <div className="game-question-topline">
-              <span>Question {game.current_question_position} of {game.question_count}</span>
-              <span className={`game-timer${secondsLeft <= 5 ? " game-timer-urgent" : ""}`}>
-                <Timer size={16} aria-hidden="true" /> {secondsLeft}s
+              <span>{game.phase === "results" ? "Results" : "Question"} {game.current_question_position} of {game.question_count}</span>
+              <span className={`game-timer${secondsLeft <= 5 && game.phase === "question" ? " game-timer-urgent" : ""}`}>
+                <Timer size={16} aria-hidden="true" />
+                {game.phase === "results" && !game.auto_advance ? "Results" : `${secondsLeft}s`}
               </span>
             </div>
             <div className="game-timer-track" aria-hidden="true">
-              <span style={{ width: `${Math.min(100, (secondsLeft / 20) * 100)}%` }} />
+              <span style={{ width: `${Math.min(100, Math.max(0, (secondsLeft / timerProgressTotal) * 100))}%` }} />
             </div>
             <h2>{game.question_prompt}</h2>
-            {game.question_options && (
-              <div className="game-answer-options">
+
+            {game.phase === "question" && game.question_options && (
+              <>
+                <div className="game-answer-options">
+                  {game.question_options.map((option, index) => {
+                    const selected = ownPlayer?.own_selected_option_index === index;
+                    return (
+                      <button
+                        className={`game-answer-option${selected ? " is-selected" : ""}`}
+                        key={`${index}-${option}`}
+                        type="button"
+                        disabled={!ownPlayer || ownAnswerSubmitted || busy || secondsLeft === 0}
+                        onClick={() => void handleAnswer(index)}
+                      >
+                        <span className="game-option-letter">{String.fromCharCode(65 + index)}</span>
+                        <span>{option}</span>
+                        {pendingOption === index && <LoaderCircle size={17} aria-label="Submitting answer" />}
+                        {selected && pendingOption === null && <Check size={17} aria-hidden="true" />}
+                      </button>
+                    );
+                  })}
+                </div>
+                {!ownPlayer && !isHost && <p className="notice notice-error">You’re not registered as a player in this room.</p>}
+                {ownAnswerSubmitted && <p className="game-answer-confirmation" role="status">Answer locked in. Waiting for the host to reveal results.</p>}
+              </>
+            )}
+
+            {game.phase === "results" && game.question_options && (
+              <div className="game-question-results" aria-live="polite">
+                <h3>Answer results</h3>
                 {game.question_options.map((option, index) => {
-                  const selected = ownPlayer?.own_selected_option_index === index;
+                  const count = game.answer_counts?.[index] ?? 0;
+                  const correct = game.correct_option_index === index;
                   return (
-                    <button
-                      className={`game-answer-option${selected ? " is-selected" : ""}`}
-                      key={`${index}-${option}`}
-                      type="button"
-                      disabled={!ownPlayer || ownAnswerSubmitted || busy || secondsLeft === 0}
-                      onClick={() => void handleAnswer(index)}
-                    >
-                      <span className="game-option-letter">{String.fromCharCode(65 + index)}</span>
-                      <span>{option}</span>
-                      {pendingOption === index && <LoaderCircle size={17} aria-label="Submitting answer" />}
-                      {selected && pendingOption === null && <Check size={17} aria-hidden="true" />}
-                    </button>
+                    <div className={`game-result-choice${correct ? " is-correct" : ""}`} key={`${index}-${option}`}>
+                      <div className="game-result-choice-label">
+                        <span className="game-option-letter">{String.fromCharCode(65 + index)}</span>
+                        <span>{option}</span>
+                        {correct && <strong>Correct</strong>}
+                        <small>{count}</small>
+                      </div>
+                      <div className="game-result-track" aria-hidden="true">
+                        <span style={{ width: `${Math.max(count > 0 ? 4 : 0, (count / maxAnswerCount) * 100)}%` }} />
+                      </div>
+                    </div>
                   );
                 })}
+                {ownPlayer && ownAnswerSubmitted && (
+                  <p className={`game-answer-feedback${ownPlayer.your_answer_correct ? " is-correct" : " is-incorrect"}`} role="status">
+                    {ownPlayer.your_answer_correct ? "Correct answer!" : "Not quite. Keep going!"}
+                  </p>
+                )}
+                {ownPlayer && !ownAnswerSubmitted && <p className="game-answer-feedback">No answer submitted for this question.</p>}
               </div>
             )}
-            {!ownPlayer && <p className="notice notice-error">You’re not registered as a player in this room.</p>}
-            {ownAnswerSubmitted && <p className="game-answer-confirmation" role="status">Answer locked in. Waiting for the next question.</p>}
           </section>
+
           <aside className="account-panel panel game-score-panel">
             <div className="game-score-heading">
               <div><Trophy size={18} aria-hidden="true" /><h2>Leaderboard</h2></div>
               <span>{answeredCount}/{players.length} answered</span>
             </div>
-            <PlayerList players={players} compact />
+            <PlayerList players={players} compact canRemove={isHost} removingPlayerId={removingPlayerId} onRemove={(id) => void handleRemovePlayer(id)} />
             {isHost && (
-              <button className="button button-primary game-next-button" type="button" disabled={busy} onClick={() => void handleAdvance()}>
-                {busy ? "Updating…" : game.current_question_position === game.question_count ? "End game & show results" : "Next question"}
-              </button>
+              <div className="game-running-host-actions">
+                <button className="button button-primary game-next-button" type="button" disabled={busy} onClick={() => void handleAdvance()}>
+                  {busy ? "Updating…" : game.phase === "question"
+                    ? "Reveal answer results"
+                    : game.current_question_position === game.question_count ? "Finish game" : "Start next question"}
+                </button>
+                <button className="button button-secondary game-end-button" type="button" disabled={busy} onClick={() => void handleEndGame()}>
+                  End game now
+                </button>
+              </div>
+            )}
+            {!isHost && game.phase === "results" && game.auto_advance && (
+              <p className="game-wait-message" role="status"><LoaderCircle size={15} aria-hidden="true" /> Next question in {secondsLeft}s</p>
             )}
           </aside>
         </div>
@@ -313,7 +454,21 @@ export function LiveGamePage() {
             <div><span className="eyebrow"><span className="eyebrow-mark" /> Game complete</span><h2>Final leaderboard</h2></div>
           </div>
           <PlayerList players={players} results />
-          <Link className="button button-primary" to="/games">Host or join another game <ArrowLeft size={16} aria-hidden="true" /></Link>
+          {user?.is_anonymous && ownPlayer && (
+            <div className="game-link-account">
+              <div><h3>Keep your results</h3><p>Connect an account to associate this guest game with your profile.</p></div>
+              {linkMessage && <p className="notice notice-success" role="status">{linkMessage}</p>}
+              <div className="game-link-buttons">
+                <button className="button button-secondary" type="button" disabled={linkingProvider !== null} onClick={() => void handleLinkAccount("google")}>
+                  {linkingProvider === "google" ? "Connecting…" : "Connect Google"}
+                </button>
+                <button className="button button-secondary" type="button" disabled={linkingProvider !== null} onClick={() => void handleLinkAccount("github")}>
+                  {linkingProvider === "github" ? "Connecting…" : "Connect GitHub"}
+                </button>
+              </div>
+            </div>
+          )}
+          <Link className="button button-primary" to="/games/join">Join another game <ArrowLeft size={16} aria-hidden="true" /></Link>
         </section>
       )}
 
@@ -321,7 +476,7 @@ export function LiveGamePage() {
         <section className="account-panel panel game-closed-panel">
           <h2>This game room was cancelled.</h2>
           <p>The host ended this room before the results were finalized.</p>
-          <Link className="button button-secondary" to="/games">Back to live games</Link>
+          <Link className="button button-secondary" to="/games/join">Join another game</Link>
         </section>
       )}
     </section>
@@ -332,25 +487,48 @@ function PlayerList({
   players,
   compact = false,
   results = false,
+  canRemove = false,
+  removingPlayerId = null,
+  onRemove,
 }: {
   players: LiveGameSnapshotRow[];
   compact?: boolean;
   results?: boolean;
+  canRemove?: boolean;
+  removingPlayerId?: string | null;
+  onRemove?: (playerId: string) => void;
 }) {
   if (!players.length) {
     return <div className="game-empty-state"><UsersRound size={20} aria-hidden="true" /><span>No players have joined yet.</span></div>;
   }
 
   return (
-    <ol className={`game-player-list${compact ? " game-player-list-compact" : ""}${results ? " game-player-list-results" : ""}`}>
-      {players.map((player, index) => (
-        <li key={`${player.player_display_name}-${index}`}>
-          <span className="game-player-rank">{index === 0 && results ? <Crown size={15} aria-label="First place" /> : index + 1}</span>
-          <span className="game-player-name">{player.player_display_name}{player.is_current_user ? " (you)" : ""}</span>
-          {player.has_answered_current_question && !results && <Check className="game-player-answered" size={15} aria-label="Answered" />}
-          <strong>{player.player_score ?? 0}<small> pts</small></strong>
-        </li>
-      ))}
+    <ol className={`game-player-list${compact ? " game-player-list-compact" : ""}${results ? " game-player-list-results" : ""}${canRemove ? " game-player-list-removable" : ""}`}>
+      {players.map((player, index) => {
+        const playerId = player.player_id;
+        return (
+          <li key={playerId ?? `${player.player_display_name}-${index}`}>
+            <span className="game-player-rank">{index === 0 && results ? <Crown size={15} aria-label="First place" /> : index + 1}</span>
+            <span className="game-player-name">{player.player_display_name}{player.is_current_user ? " (you)" : ""}</span>
+            {player.has_answered_current_question && !results && <Check className="game-player-answered" size={15} aria-label="Answered" />}
+            <strong>{player.player_score ?? 0}<small> pts</small></strong>
+            {canRemove && playerId && onRemove && (
+              <button
+                className="game-remove-player"
+                type="button"
+                aria-label={`Remove ${player.player_display_name}`}
+                title={`Remove ${player.player_display_name}`}
+                disabled={removingPlayerId === playerId}
+                onClick={() => onRemove(playerId)}
+              >
+                {removingPlayerId === playerId
+                  ? <LoaderCircle size={15} aria-label="Removing player" />
+                  : <UserRoundX size={15} aria-hidden="true" />}
+              </button>
+            )}
+          </li>
+        );
+      })}
     </ol>
   );
 }

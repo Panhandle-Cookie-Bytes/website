@@ -16,6 +16,7 @@ import { QuizDetailPage, QuizResultsPage, QuizTakePage } from "./pages/QuizPract
 import { QuizzesPage } from "./pages/QuizzesPage";
 import { QuizExplorerPage } from "./pages/QuizExplorerPage";
 import { GameCenterPage } from "./pages/GameCenterPage";
+import { GameJoinPage } from "./pages/GameJoinPage";
 import { LiveGamePage } from "./pages/LiveGamePage";
 
 function NotFoundPage() {
@@ -97,13 +98,10 @@ function AppRoutes() {
             </RouteGuard>
           )}
         />
+        <Route path="games/join" element={<GameJoinPage />} />
         <Route
           path="games/:gameId"
-          element={(
-            <RouteGuard>
-              <LiveGamePage />
-            </RouteGuard>
-          )}
+          element={<LiveGamePage />}
         />
         <Route
           path="quizzes/create"

@@ -46,6 +46,7 @@ In the Supabase project, open **SQL Editor** and run these files in order:
 9. [`supabase/migrations/20261130000000_phase9_practice_mode.sql`](./supabase/migrations/20261130000000_phase9_practice_mode.sql) — adds ordered server-validated answer submission, final scoring, and server-calculated attempt summaries.
 10. [`supabase/migrations/20261203000000_fix_quiz_detail_estimated_time.sql`](./supabase/migrations/20261203000000_fix_quiz_detail_estimated_time.sql) — fixes quiz details failing to load because PostgreSQL's `greatest` expression was incorrectly schema-qualified.
 11. [`supabase/migrations/20261203165200_live_game_clock_sync.sql`](./supabase/migrations/20261203165200_live_game_clock_sync.sql) — provides the server clock in live-game snapshots so answer timers stay synchronized with server-side answer deadlines.
+12. [`supabase/migrations/20261203174500_phase10_live_game_mode.sql`](./supabase/migrations/20261203174500_phase10_live_game_mode.sql) — upgrades live games with six-character PINs, guest joining, configurable timers and scoring, safe per-question results, host controls, and reconnect support.
 
 If earlier migrations have already been applied, run only the migrations you have not applied yet. Do not skip Phase 2; Phase 3 and Phase 4 depend on its team tables and access helpers.
 
@@ -58,6 +59,8 @@ In **Authentication → URL Configuration**:
 - If you add a custom domain later, also add `https://your-domain.example/**`.
 
 In **Authentication → Providers**, enable email/password and email confirmations. To use Google or GitHub, enable each provider and configure its OAuth credentials. In the Google/GitHub developer console, use the Supabase callback URL shown in provider settings (`https://<project-ref>.supabase.co/auth/v1/callback`). Users return to `/auth/callback` after authentication.
+
+Enable **Anonymous Sign-Ins** in Supabase Auth so guests can join a live room without a permanent account. Guest sessions are still authenticated Supabase sessions, which lets the database associate answers with a player and restore the player after a refresh. Guests can connect Google or GitHub from the final leaderboard; OAuth providers must be enabled and the site callback URL must be allowed.
 
 ### 3. Configure the app’s environment variables
 
@@ -100,14 +103,15 @@ The signed-out homepage includes platform information, public quizzes ranked by 
 
 ### Live games
 
-- `/games` — host a game from a published quiz you can access, or join a room with its 8-character code.
-- `/games/:gameId` — share the lobby, play synchronized questions, and view the final leaderboard.
+- `/games` — create a room from a published quiz, set question duration, auto-advance, and speed bonuses.
+- `/games/join` — join with a six-character PIN and display name, with or without a permanent account. A host QR code opens this page with the PIN filled in.
+- `/games/:gameId` — manage the lobby, play synchronized questions, view per-question results, and see the final leaderboard.
 
-Players must sign in and have access to the selected quiz. Public quizzes are joinable by any signed-in user; quizzes assigned to a team remain limited to members with that assignment. The host starts the game after at least one player joins. Questions run for 20 seconds, and any player can trigger the next question once the timer expires if the host disconnects. Hosts can also advance early. Scores and correct answers are validated by protected database functions; answer keys are never sent to players. The migration adds only safe game state to the `supabase_realtime` publication, and each user can subscribe only to rooms they host or joined.
+Hosts must use a registered account and choose a published quiz they can access. Live games currently accept multiple-choice and true/false questions; the database rejects quizzes containing other question types rather than scoring them incorrectly. Players may join as guests; a six-character PIN is validated and rate-limited on the server, and display names are unique within each room. A guest's Supabase anonymous session persists across refreshes and can be linked to Google or GitHub from the completed game's leaderboard. Hosts can remove players, reveal results, manually start the next question, end the game, and configure automatic progression. Timers range from 5 to 120 seconds. Speed bonuses and scoring are computed by protected database functions; correct answers and response counts stay hidden until results are revealed.
 
-The migration adds `live_games` to Supabase Realtime when the standard `supabase_realtime` publication exists. If Realtime is unavailable in a project, room actions still work through the database; use the in-room Refresh message to check state while correcting the project’s Realtime configuration.
+The migration adds `live_games` to Supabase Realtime when the standard `supabase_realtime` publication exists. The app also polls while a game is running, so temporary Realtime disconnects do not prevent state recovery. If Anonymous Sign-Ins are disabled, guests cannot join; enable the Supabase Auth setting before deploying this phase.
 
-Live-game and team-invitation codes use the unambiguous alphabet (`A-H`, `J-N`, `P-Z`, and `2-9`). Applying Phase 6 replaces existing live-game codes with 8-character codes. Phase 8 deactivates old 32-character team invitations; team managers must generate fresh 8-character invitation codes. Invitation lookup is rate-limited on the server.
+Live-game and team-invitation codes use the unambiguous alphabet (`A-H`, `J-N`, `P-Z`, and `2-9`). Applying Phase 6 replaces existing live-game codes with 8-character codes; Phase 10 rotates them to six-character PINs. Phase 8 deactivates old 32-character team invitations; team managers must generate fresh 8-character invitation codes. Invitation and live-game PIN lookup are rate-limited on the server.
 
 To add creator information, edit `creators` in [`src/content/about.ts`](./src/content/about.ts). Add an object with `name`, `role`, and `bio`; `link` is optional. Creator information is intentionally kept in one file, and no names or bios are fabricated.
 
@@ -182,7 +186,7 @@ Correct answers are not readable through the normal quiz/question APIs or sent t
 
 1. Apply the Phase 7 migration after Phases 1–6. Confirm it normalizes existing quiz categories and completes successfully.
 2. Sign out and open `/explore`. Verify only published public quizzes are listed and program, category, difficulty, search, and all five sort options work.
-3. Open a public quiz detail page while signed out. Confirm creator attribution, public team, difficulty, question count, estimated time, plays, and rating information are shown, while practice, live games, favorites, and ratings require sign-in.
+3. Open a public quiz detail page while signed out. Confirm creator attribution, public team, difficulty, question count, estimated time, plays, and rating information are shown. Hosting requires sign-in; players can join live games as guests.
 4. As a quiz author, enable question previews and publish the quiz. Confirm the detail page shows up to five prompts and choices but never reveals correct answers or explanations. Disable previews and verify the questions are no longer returned.
 5. As two signed-in users, save and unsave a quiz and submit ratings. Confirm favorite totals and average ratings update, and the explorer’s Highest rated and Most popular sorting reflects them.
 6. Confirm drafts remain available to their creator in the signed-in quiz library and can still be opened and edited from their details page.
@@ -206,6 +210,16 @@ Correct answers are not readable through the normal quiz/question APIs or sent t
 5. Call answer submission out of order or attempt to alter a submitted answer; the database should reject it. Confirm the database calculates all scores and the client cannot set score values.
 6. Complete several attempts and verify the quiz page shows real recent scores to track improvement.
 
+## Test Phase 10
+
+1. Apply the Phase 10 migration after the existing migrations, then enable Anonymous Sign-Ins in Supabase Auth.
+2. Host a published quiz and verify its six-character PIN, QR join link, player count, timer, auto-advance, and speed-bonus settings.
+3. Join from a signed-out browser and a second device using different display names. Verify duplicate names are rejected and a refresh reconnects the same guest player.
+4. Start the game, submit from player devices, and confirm correct answers and answer counts stay hidden until results are revealed. Check per-question feedback and leaderboard updates.
+5. Test manual progression, automatic progression, configured question timers, host removal, and ending the game from both a question and results phase.
+6. Finish as a guest and connect a Google or GitHub identity; confirm the player remains associated with the same game result. Test with OAuth providers enabled and disabled.
+7. Disconnect or block Realtime temporarily and verify polling restores the room state. Test host and player screens on desktop and a narrow mobile viewport.
+
 Run local code checks:
 
 ```sh
@@ -214,4 +228,4 @@ npm run build
 npm run preview
 ```
 
-The footer version is `0:03:1`; for each future website change, increment its last segment and roll over from 9 to 1 while incrementing the segment to its left.
+The footer version is `0:03:2`; for each future website change, increment its last segment and roll over from 9 to 1 while incrementing the segment to its left.
