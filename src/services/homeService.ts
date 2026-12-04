@@ -1,9 +1,7 @@
 import { requireSupabase } from "../lib/supabase";
-import type { Program, Quiz } from "../types/database";
+import type { Database, Program } from "../types/database";
 
-export interface PopularQuiz extends Omit<Quiz, "created_by" | "difficulty" | "allow_question_preview"> {
-  attempt_count: number;
-}
+export type PopularQuiz = Database["public"]["Functions"]["get_popular_public_quizzes"]["Returns"][number];
 
 export interface HomeDashboardStats {
   quizzes_completed: number;
