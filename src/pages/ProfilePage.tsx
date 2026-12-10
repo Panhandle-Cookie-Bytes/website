@@ -27,7 +27,7 @@ export function ProfilePage() {
       setMessageError(true);
       setMessage(error instanceof Error
         ? `Your profile could not be loaded: ${error.message}`
-        : "Your profile could not be loaded. Check the Supabase migration and project configuration, then retry.");
+        : "Your profile could not be loaded. Check the latest Supabase migrations and project configuration, then retry.");
     }
   }
 
@@ -42,6 +42,7 @@ export function ProfilePage() {
     const bio = String(formData.get("bio") ?? "").trim();
     const rawProgram = String(formData.get("preferredProgram") ?? "");
     const visibility = String(formData.get("visibility") ?? "private");
+    const publicLeaderboardOptIn = formData.get("publicLeaderboardOptIn") === "on";
 
     try {
       if (!displayName || displayName.length > 60) throw new Error("Display name must be between 1 and 60 characters.");
@@ -57,6 +58,7 @@ export function ProfilePage() {
         bio,
         preferred_program: (rawProgram || null) as Program | null,
         profile_visibility: visibility as ProfileVisibility,
+        public_leaderboard_opt_in: publicLeaderboardOptIn,
       });
       await refreshProfile();
       setMessageError(false);
@@ -177,7 +179,7 @@ export function ProfilePage() {
       {profileError && (
         <div className="notice notice-error" role="alert">
           <strong>We couldn’t load your profile.</strong> {profileError}
-          <p>Confirm that the Phase 1 Supabase migration has been run for this project, then retry.</p>
+          <p>Confirm that all required Supabase migrations have been run for this project, then retry.</p>
           <button className="text-button" type="button" onClick={() => void handleProfileRetry()}>Retry</button>
         </div>
       )}
@@ -225,6 +227,17 @@ export function ProfilePage() {
                   <label className="field"><span>Preferred FIRST program</span><select name="preferredProgram" defaultValue={profile.preferred_program ?? ""}><option value="">Not set</option>{programs.map((program) => <option key={program} value={program}>{program}</option>)}</select></label>
                   <label className="field"><span>Profile visibility</span><select name="visibility" defaultValue={profile.profile_visibility}><option value="private">Private — only you can view it</option><option value="public">Public — shareable by username</option></select></label>
                 </div>
+                <label className="game-setting-toggle profile-leaderboard-toggle">
+                  <input
+                    name="publicLeaderboardOptIn"
+                    type="checkbox"
+                    defaultChecked={profile.public_leaderboard_opt_in}
+                  />
+                  <span>
+                    Show my display name and statistics on public leaderboards
+                    <small>Off by default. When off, your name and results are excluded from global and quiz leaderboards. Your picture appears only when your profile is public; team leaderboards remain visible to teammates.</small>
+                  </span>
+                </label>
                 <div className="form-actions">
                   {profile.profile_visibility === "public" && profile.username && <Link className="text-link" to={`/users/${profile.username}`}>Preview profile <ExternalLink size={15} aria-hidden="true" /></Link>}
                   <button className="button button-primary" type="submit" disabled={saving}><Save size={16} aria-hidden="true" /> {saving ? "Saving…" : "Save changes"}</button>

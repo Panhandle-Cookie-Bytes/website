@@ -7,7 +7,7 @@ import type { Profile } from "../types/database";
 
 export function PublicProfilePage() {
   const { username = "" } = useParams();
-  const [profile, setProfile] = useState<Profile | null>(null);
+  const [profile, setProfile] = useState<Omit<Profile, "public_leaderboard_opt_in"> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 

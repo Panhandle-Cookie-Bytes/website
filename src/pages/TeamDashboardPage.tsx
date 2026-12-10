@@ -242,7 +242,7 @@ export function TeamDashboardPage() {
         <section className="panel account-panel team-insight-panel">
           <div className="panel-heading">
             <div><span className="eyebrow">Assigned quiz results</span><h2>Team leaderboard</h2></div>
-            <span className="security-icon"><Trophy size={18} aria-hidden="true" /></span>
+            <Link className="text-link" to={`/leaderboards?scope=teams&team=${encodeURIComponent(team.id)}`}>Full rankings <ArrowRight size={14} aria-hidden="true" /></Link>
           </div>
           {insightsError ? (
             <p className="team-empty">The leaderboard is unavailable.</p>

@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Clock3, Gamepad2, Heart, Star, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Clock3, Gamepad2, Heart, Star, Trophy, Users } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import {
   advanceQuizAttempt,
@@ -230,6 +230,11 @@ export function QuizDetailPage() {
             <button className="button button-secondary" type="button" onClick={() => void handleStartLiveGame()} disabled={actionBusy}>
               <Gamepad2 size={16} aria-hidden="true" /> Start live game
             </button>
+          )}
+          {quiz.status === "published" && quiz.visibility === "public" && (
+            <Link className="button button-secondary" to={`/leaderboards?scope=quiz&quiz=${encodeURIComponent(quiz.id)}`}>
+              <Trophy size={16} aria-hidden="true" /> Quiz leaderboard
+            </Link>
           )}
           {quiz.status === "published" && user ? (
             <button className="button button-secondary" type="button" onClick={() => void handleFavorite()} disabled={actionBusy}>

@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 
-const APP_VERSION = "0:03:4";
+const APP_VERSION = "0:03:5";
 
 export function SiteLayout() {
   const { user, profile, signOut } = useAuth();
@@ -52,6 +52,7 @@ export function SiteLayout() {
           >
             <NavLink to="/" end onClick={closeMenu}>Home</NavLink>
             <NavLink to="/explore" onClick={closeMenu}>Explore quizzes</NavLink>
+            <NavLink to="/leaderboards" onClick={closeMenu}>Leaderboards</NavLink>
             <NavLink to="/about" onClick={closeMenu}>About us</NavLink>
             {user && !user.is_anonymous ? (
               <>

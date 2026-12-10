@@ -19,8 +19,50 @@ export type Profile = {
   bio: string;
   preferred_program: Program | null;
   profile_visibility: ProfileVisibility;
+  public_leaderboard_opt_in: boolean;
   created_at: string;
 };
+
+export type LeaderboardPeriod = "all_time" | "this_month" | "this_week";
+
+export interface PlayerLeaderboardEntry {
+  rank: number;
+  display_name: string;
+  avatar_path: string | null;
+  metric_value: number;
+  best_score: number | null;
+  completed_count: number;
+  correct_answers: number;
+}
+
+export interface TeamLeaderboardEntry {
+  rank: number;
+  display_name: string;
+  avatar_path: string | null;
+  metric_value: number | null;
+  best_score: number | null;
+  completed_count: number;
+  correct_answers: number;
+}
+
+export interface PublicTeamLeaderboardEntry {
+  rank: number;
+  team_name: string;
+  team_number: string;
+  program: Program;
+  metric_value: number;
+  completed_count: number;
+  participant_count: number;
+}
+
+export interface QuizLeaderboardEntry {
+  rank: number;
+  display_name: string;
+  avatar_path: string | null;
+  best_score: number;
+  completed_count: number;
+  correct_answers: number;
+}
 
 export type Team = {
   id: string;
@@ -326,6 +368,7 @@ export interface Database {
           bio?: string;
           preferred_program?: Program | null;
           profile_visibility?: ProfileVisibility;
+          public_leaderboard_opt_in?: boolean;
           created_at?: string;
         };
         Update: {
@@ -335,6 +378,7 @@ export interface Database {
           bio?: string;
           preferred_program?: Program | null;
           profile_visibility?: ProfileVisibility;
+          public_leaderboard_opt_in?: boolean;
         };
         Relationships: [];
       };
@@ -934,6 +978,26 @@ export interface Database {
           completed_attempts: number;
           correct_answers: number;
         }[];
+      };
+      get_public_player_leaderboard: {
+        Args: { _metric?: string; _period?: string };
+        Returns: PlayerLeaderboardEntry[];
+      };
+      get_public_team_leaderboard: {
+        Args: { _metric?: string; _period?: string };
+        Returns: PublicTeamLeaderboardEntry[];
+      };
+      get_team_rankings: {
+        Args: { _team_id: string; _metric?: string; _period?: string };
+        Returns: TeamLeaderboardEntry[];
+      };
+      get_public_quiz_leaderboard: {
+        Args: { _quiz_id: string; _period?: string };
+        Returns: QuizLeaderboardEntry[];
+      };
+      get_my_public_leaderboard_opt_in: {
+        Args: Record<string, never>;
+        Returns: boolean;
       };
       set_team_logo: {
         Args: { _team_id: string; _logo_path: string | null };

@@ -51,6 +51,7 @@ In the Supabase project, open **SQL Editor** and run these files in order:
 14. [`supabase/migrations/20261203181600_global_quiz_creation_and_unified_team_coaches.sql`](./supabase/migrations/20261203181600_global_quiz_creation_and_unified_team_coaches.sql) — lets all registered users create quizzes, removes the team quiz-creation setting, and merges administrators into the coach role with a shared four-coach cap.
 15. [`supabase/migrations/20261203183500_live_game_multi_select.sql`](./supabase/migrations/20261203183500_live_game_multi_select.sql) — adds secure select-all-that-apply scoring and results to live games.
 16. [`supabase/migrations/20261204014000_live_game_scoring_and_usernames.sql`](./supabase/migrations/20261204014000_live_game_scoring_and_usernames.sql) — adds quiz-configured, speed-weighted live-game points, hides submitted answers until results, and allows common special characters in usernames.
+17. [`supabase/migrations/20261210160000_phase11_leaderboards.sql`](./supabase/migrations/20261210160000_phase11_leaderboards.sql) — adds privacy-controlled public player and quiz leaderboards, private team member rankings, and aggregate public team competitions.
 
 If earlier migrations have already been applied, run only the migrations you have not applied yet. Do not skip Phase 2; Phase 3 and Phase 4 depend on its team tables and access helpers.
 
@@ -104,8 +105,11 @@ npm run deploy
 - `/` — homepage and entry points for teams and quiz practice.
 - `/about` — project mission and creator profiles.
 - `/explore` — public quiz explorer with search, FIRST program/category/difficulty filters, and sorting.
+- `/leaderboards` — global player rankings, team leaderboards, and scores for public quizzes with all-time, monthly, and weekly filters.
 
 The signed-out homepage includes platform information, public quizzes ranked by completed attempts, and account creation links. The signed-in homepage shows your teams, recent quiz activity, recommendations based on your preferred FIRST program and team assignments, and database-derived completed quiz, score, correct-answer, and streak statistics. Users without activity see empty states instead of fabricated progress. The Phase 4 migration only exposes published public quiz metadata to anonymous visitors; private quizzes, answer keys, and personal dashboard data remain restricted.
+
+Public global and quiz leaderboards include only users who opt in under Profile settings; the setting is off by default. These boards never expose email addresses or usernames, and show a profile picture only when the user's profile is public. Team member rankings are available only to members of that team. Public team competitions include aggregate results from public quizzes and opted-in participants only, and require at least three eligible participants before a team appears. Time filters use calendar months and weeks (Monday through Sunday).
 
 ### Live games
 
@@ -147,6 +151,15 @@ Any registered user can create quizzes, regardless of team membership or role; a
 The public explorer shows only published public quizzes. Quiz cards and details display creator attribution (respecting profile visibility), public associated teams, question count, estimated time, plays, favorites, and community ratings. Signed-in users can save quizzes and rate public quizzes from one to five stars. Correct answers and explanations are never returned by public quiz details or preview functions. Practice answers are checked and scored by protected database functions; client-side code never submits a score.
 
 Correct answers are not readable through the normal quiz/question APIs or sent to the browser before submission. Supabase functions validate submissions and calculate scores; completed result data is only available to the attempt’s owner.
+
+## Test Phase 11
+
+1. Apply the Phase 11 migration after all earlier migrations.
+2. With two registered accounts, leave public leaderboard opt-in off for one and on for the other. Complete public quizzes and verify only the opted-in account appears on global and quiz leaderboards.
+3. Verify the opt-in profile shows only a display name and permitted public avatar; email addresses and usernames must never appear. Turn opt-in off and confirm the account is removed from public boards.
+4. As a team member, check the team member score and completion rankings. As a non-member, verify the team rankings are denied.
+5. On public teams, complete public quizzes with at least three opted-in participants and verify aggregate competition rankings; teams with fewer eligible participants should remain hidden.
+6. Test all-time, this-month, and this-week filters across global, team, and quiz leaderboards.
 
 ## Test Phase 3
 
