@@ -59,6 +59,15 @@ export interface QuizListItem {
   assignments: QuizTeamAssignment[];
 }
 
+export interface QuizManagementStats {
+  attempt_count: number;
+  completed_count: number;
+  average_score: number | null;
+  best_score: number | null;
+  question_count: number;
+  favorite_count: number;
+}
+
 export interface TeamAssignedQuiz {
   quiz: Quiz;
   due_at: string | null;
@@ -242,6 +251,54 @@ export async function updateQuiz(quizId: string, changes: QuizChanges): Promise<
     ...quizRpcArguments(quizId, changes),
   });
   if (error) throw error;
+}
+
+export async function listFavoriteQuizzes(): Promise<Quiz[]> {
+  const { data, error } = await requireSupabase().rpc("get_my_favorite_quizzes");
+  if (error) throw error;
+  return data;
+}
+
+export async function setQuizStatus(quizId: string, status: QuizStatus): Promise<void> {
+  const { error } = await requireSupabase().rpc("set_quiz_status", {
+    _quiz_id: quizId,
+    _status: status,
+  });
+  if (error) throw error;
+}
+
+export async function duplicateQuiz(quizId: string): Promise<string> {
+  const { data, error } = await requireSupabase().rpc("duplicate_quiz", {
+    _quiz_id: quizId,
+  });
+  if (error) throw error;
+  if (!data) throw new Error("The duplicate quiz was not created. Check your quiz list before retrying.");
+  return data;
+}
+
+export async function deleteQuiz(quizId: string): Promise<void> {
+  const { error } = await requireSupabase().rpc("delete_quiz", {
+    _quiz_id: quizId,
+  });
+  if (error) throw error;
+}
+
+export async function getQuizManagementStats(quizId: string): Promise<QuizManagementStats> {
+  const { data, error } = await requireSupabase().rpc("get_quiz_management_stats", {
+    _quiz_id: quizId,
+  });
+  if (error) throw error;
+  const stats = data[0];
+  if (!stats) throw new Error("Quiz statistics could not be found.");
+  return {
+    ...stats,
+    attempt_count: Number(stats.attempt_count),
+    completed_count: Number(stats.completed_count),
+    average_score: stats.average_score === null ? null : Number(stats.average_score),
+    best_score: stats.best_score === null ? null : Number(stats.best_score),
+    question_count: Number(stats.question_count),
+    favorite_count: Number(stats.favorite_count),
+  };
 }
 
 export async function startQuizAttempt(quizId: string): Promise<QuizAttemptStart[]> {

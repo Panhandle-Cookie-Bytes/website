@@ -53,6 +53,7 @@ In the Supabase project, open **SQL Editor** and run these files in order:
 16. [`supabase/migrations/20261204014000_live_game_scoring_and_usernames.sql`](./supabase/migrations/20261204014000_live_game_scoring_and_usernames.sql) — adds quiz-configured, speed-weighted live-game points, hides submitted answers until results, and allows common special characters in usernames.
 17. [`supabase/migrations/20261210160000_phase11_leaderboards.sql`](./supabase/migrations/20261210160000_phase11_leaderboards.sql) — adds privacy-controlled public player and quiz leaderboards, private team member rankings, and aggregate public team competitions.
 18. [`supabase/migrations/20261210170000_phase12_achievements.sql`](./supabase/migrations/20261210170000_phase12_achievements.sql) — stores achievement progress, awards milestones from verified quiz/live-game events, backfills only achievements supported by existing activity, and adds privacy-safe profile RPCs.
+19. [`supabase/migrations/20261211120000_phase13_my_quizzes.sql`](./supabase/migrations/20261211120000_phase13_my_quizzes.sql) — adds protected quiz management RPCs for favorites, duplication, publishing, statistics, and deletion, preserving historical attempts and image access.
 
 If earlier migrations have already been applied, run only the migrations you have not applied yet. Do not skip Phase 2; Phase 3 and Phase 4 depend on its team tables and access helpers.
 
@@ -146,14 +147,14 @@ The creator is the team owner. Owners and coaches share the same team-management
 ### Quizzes
 
 - `/explore` — browse published public quizzes, filter by program, category, and difficulty, and sort by popularity, rating, recency, plays, or length.
-- `/quizzes` — discover public and assigned quizzes, view your own drafts, and see your quiz activity.
+- `/quizzes` — manage quizzes you created, team quizzes you can access, saved favorites, and drafts.
 - `/quizzes/create` — create a quiz with visibility, team, tags, cover art, play settings, and four supported question types.
 - `/quizzes/:quizId` — view details and start or repeat a quiz.
-- `/quizzes/:quizId/edit` — edit a quiz you created.
+- `/quizzes/:quizId/edit` — edit a quiz you created or have team-edit permission for.
 - `/quizzes/:quizId/take` — answer one question at a time, receive server-validated feedback, and continue at your own pace.
 - `/quizzes/:quizId/results/:attemptId` — see points, percentage correct, right/wrong counts, time spent, and a question-by-question review.
 
-Any registered user can create quizzes, regardless of team membership or role; anonymous live-game guests cannot. Quiz creation is not a team setting. Quizzes support up to 50 questions and 2–6 answer choices per question: multiple choice, true/false, multiple select, and image-based multiple choice. Authors can add images, explanations, point values, optional question time limits, and choose question order with drag and drop. Quiz settings include randomized ordering, attempt limits, explanations, answer visibility, public duplication, and team editing. Drafts are private to their creator. Published quizzes can be private, team-only, or public. Team-only quizzes require a selected team; public quizzes can be discovered by anyone. Quiz content is snapshotted for each attempt, so later edits do not change completed historical reviews.
+Any registered user can create quizzes, regardless of team membership or role; anonymous live-game guests cannot. Quiz creation is not a team setting. Quizzes support up to 50 questions and 2–6 answer choices per question: multiple choice, true/false, multiple select, and image-based multiple choice. Authors can add images, explanations, point values, optional question time limits, and choose question order with drag and drop. Quiz settings include randomized ordering, attempt limits, explanations, answer visibility, public duplication, and team editing. Drafts are visible to their creator and, when team editing is enabled, authorized team editors. Published quizzes can be private, team-only, or public. Team-only quizzes require a selected team; public quizzes can be discovered by anyone. Quiz content is snapshotted for each attempt, so later edits do not change completed historical reviews. Quiz managers can edit and publish quizzes they own or have team-edit permission for, duplicate editable quizzes or published public quizzes that allow duplication, copy share links, and view aggregate statistics without access to individual learner records. Only creators can delete quizzes; deletion is refused when attempt history or team assignments exist. Unpublishing assigned quizzes is also refused until the assignments are removed.
 
 The public explorer shows only published public quizzes. Quiz cards and details display creator attribution (respecting profile visibility), public associated teams, question count, estimated time, plays, favorites, and community ratings. Signed-in users can save quizzes and rate public quizzes from one to five stars. Correct answers and explanations are never returned by public quiz details or preview functions. Practice answers are checked and scored by protected database functions; client-side code never submits a score.
 
@@ -175,6 +176,16 @@ Correct answers are not readable through the normal quiz/question APIs or sent t
 3. Finish a quiz with a 100% score; complete an Advanced or Expert FLL/FTC/FRC quiz; and score at least 90% on a Game Rules quiz. Confirm only the corresponding achievements unlock.
 4. Publish a quiz and answer a timed live-game question correctly. Confirm Quiz Creator and Quick Thinker unlock from those actions.
 5. Complete a live game created from a quiz already assigned to one of your teams after answering at least one question. Confirm Team Player unlocks; an unassigned quiz or an unfinished game must not unlock it.
+
+## Test Phase 13
+
+1. Apply the Phase 13 migration after Phases 1–12.
+2. Sign in with an account that owns quizzes, belongs to a team, and has favorites. Verify **Created by Me**, **Team Quizzes**, **Favorites**, and **Drafts** show the matching records, and search/program filters work within each tab.
+3. As the quiz creator, edit, publish, unpublish, duplicate, copy a share link, and view aggregate statistics. Confirm a duplicate is a private draft and retains question/cover images, and can be edited and saved.
+4. As a team coach, verify quizzes with team editing enabled can be edited, published, duplicated, and have statistics viewed, but cannot be deleted. As a student or unrelated user, verify these actions are unavailable and the database rejects direct unauthorized calls.
+5. Remove a quiz from Favorites and verify the change persists after reloading. Confirm favorites that are no longer accessible do not reveal private quiz information.
+6. Confirm deletion requires browser confirmation, succeeds for an unassigned quiz with no attempts, and is refused for quizzes with historical attempts or team assignments. Confirm assigned quizzes cannot be unpublished until unassigned.
+7. Verify statistics contain aggregate counts/scores only, with no learner names or personal information. Test the tabs and action buttons on desktop and a narrow mobile viewport.
 6. Verify existing progress reflects only matching Supabase activity. On a public profile, confirm earned achievements appear only when profile visibility is public and public leaderboard opt-in is enabled; turn opt-in off and confirm they disappear.
 
 ## Test Phase 3

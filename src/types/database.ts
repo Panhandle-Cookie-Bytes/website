@@ -877,6 +877,33 @@ export interface Database {
         Args: { _quiz_id: string; _favorited: boolean };
         Returns: undefined;
       };
+      get_my_favorite_quizzes: {
+        Args: Record<string, never>;
+        Returns: Quiz[];
+      };
+      set_quiz_status: {
+        Args: { _quiz_id: string; _status: QuizStatus };
+        Returns: undefined;
+      };
+      duplicate_quiz: {
+        Args: { _quiz_id: string };
+        Returns: string;
+      };
+      delete_quiz: {
+        Args: { _quiz_id: string };
+        Returns: undefined;
+      };
+      get_quiz_management_stats: {
+        Args: { _quiz_id: string };
+        Returns: {
+          attempt_count: number;
+          completed_count: number;
+          average_score: number | null;
+          best_score: number | null;
+          question_count: number;
+          favorite_count: number;
+        }[];
+      };
       rate_public_quiz: {
         Args: { _quiz_id: string; _rating: number };
         Returns: undefined;
