@@ -23,6 +23,15 @@ export type Profile = {
   created_at: string;
 };
 
+export interface AchievementProgress {
+  achievement_id: string;
+  title: string;
+  description: string;
+  target_progress: number;
+  progress: number;
+  earned_at: string | null;
+}
+
 export type LeaderboardPeriod = "all_time" | "this_month" | "this_week";
 
 export interface PlayerLeaderboardEntry {
@@ -998,6 +1007,14 @@ export interface Database {
       get_my_public_leaderboard_opt_in: {
         Args: Record<string, never>;
         Returns: boolean;
+      };
+      get_my_achievement_progress: {
+        Args: Record<string, never>;
+        Returns: AchievementProgress[];
+      };
+      get_public_profile_achievements: {
+        Args: { _username: string };
+        Returns: AchievementProgress[];
       };
       set_team_logo: {
         Args: { _team_id: string; _logo_path: string | null };

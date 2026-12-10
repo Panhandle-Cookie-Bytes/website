@@ -52,6 +52,7 @@ In the Supabase project, open **SQL Editor** and run these files in order:
 15. [`supabase/migrations/20261203183500_live_game_multi_select.sql`](./supabase/migrations/20261203183500_live_game_multi_select.sql) — adds secure select-all-that-apply scoring and results to live games.
 16. [`supabase/migrations/20261204014000_live_game_scoring_and_usernames.sql`](./supabase/migrations/20261204014000_live_game_scoring_and_usernames.sql) — adds quiz-configured, speed-weighted live-game points, hides submitted answers until results, and allows common special characters in usernames.
 17. [`supabase/migrations/20261210160000_phase11_leaderboards.sql`](./supabase/migrations/20261210160000_phase11_leaderboards.sql) — adds privacy-controlled public player and quiz leaderboards, private team member rankings, and aggregate public team competitions.
+18. [`supabase/migrations/20261210170000_phase12_achievements.sql`](./supabase/migrations/20261210170000_phase12_achievements.sql) — stores achievement progress, awards milestones from verified quiz/live-game events, backfills only achievements supported by existing activity, and adds privacy-safe profile RPCs.
 
 If earlier migrations have already been applied, run only the migrations you have not applied yet. Do not skip Phase 2; Phase 3 and Phase 4 depend on its team tables and access helpers.
 
@@ -111,6 +112,12 @@ The signed-out homepage includes platform information, public quizzes ranked by 
 
 Public global and quiz leaderboards include only users who opt in under Profile settings; the setting is off by default. These boards never expose email addresses or usernames, and show a profile picture only when the user's profile is public. Team member rankings are available only to members of that team. Public team competitions include aggregate results from public quizzes and opted-in participants only, and require at least three eligible participants before a team appears. Time filters use calendar months and weeks (Monday through Sunday).
 
+### Achievements
+
+The Profile page shows each achievement's actual progress and earned status. Achievements are awarded by database triggers after a quiz is completed, a quiz is published, a correct live-game answer is submitted, or a team-assigned live game is completed. Existing progress is backfilled only from matching completed attempts, published quizzes, and completed live-game records; the app does not generate sample progress.
+
+Knowledge Seeker counts 10 different completed quizzes. Robotics Expert requires completing an Advanced or Expert quiz for FLL, FTC, or FRC. Game Manual Master requires at least 90% on a quiz in the Game Rules category. Team Player requires answering at least one question in a completed live game using a quiz assigned to one of the player's teams before the game was created. Quick Thinker is earned for a correct timed live-game answer. Public profiles show earned achievements only when the profile is public and the account has opted into public leaderboards; private profile progress remains visible to the account owner.
+
 ### Live games
 
 - `/games` — create a room from a published quiz, set question duration, and auto-advance.
@@ -160,6 +167,15 @@ Correct answers are not readable through the normal quiz/question APIs or sent t
 4. As a team member, check the team member score and completion rankings. As a non-member, verify the team rankings are denied.
 5. On public teams, complete public quizzes with at least three opted-in participants and verify aggregate competition rankings; teams with fewer eligible participants should remain hidden.
 6. Test all-time, this-month, and this-week filters across global, team, and quiz leaderboards.
+
+## Test Phase 12
+
+1. Apply the Phase 12 migration after Phases 1–11 and open Profile. Confirm all achievement cards begin at actual stored progress, with no fabricated earned badges.
+2. Complete a quiz for the first time and then complete a second different quiz. Confirm First Quiz is earned and Knowledge Seeker advances once per different quiz, not for repeat attempts of the same quiz.
+3. Finish a quiz with a 100% score; complete an Advanced or Expert FLL/FTC/FRC quiz; and score at least 90% on a Game Rules quiz. Confirm only the corresponding achievements unlock.
+4. Publish a quiz and answer a timed live-game question correctly. Confirm Quiz Creator and Quick Thinker unlock from those actions.
+5. Complete a live game created from a quiz already assigned to one of your teams after answering at least one question. Confirm Team Player unlocks; an unassigned quiz or an unfinished game must not unlock it.
+6. Verify existing progress reflects only matching Supabase activity. On a public profile, confirm earned achievements appear only when profile visibility is public and public leaderboard opt-in is enabled; turn opt-in off and confirm they disappear.
 
 ## Test Phase 3
 

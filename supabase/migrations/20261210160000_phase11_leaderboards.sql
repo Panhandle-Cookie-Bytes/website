@@ -1,7 +1,7 @@
 begin;
 
 alter table public.profiles
-    add column public_leaderboard_opt_in boolean not null default false;
+    add column if not exists public_leaderboard_opt_in boolean not null default false;
 
 grant update (public_leaderboard_opt_in) on public.profiles to authenticated;
 

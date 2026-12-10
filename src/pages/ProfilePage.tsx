@@ -1,12 +1,14 @@
-import { useState, type ChangeEvent, type FormEvent } from "react";
+import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link } from "react-router-dom";
-import { Camera, Check, ExternalLink, LockKeyhole, Save, Trash2 } from "lucide-react";
+import { Award, Camera, Check, ExternalLink, LockKeyhole, Save, Trash2 } from "lucide-react";
+import { getMyAchievementProgress } from "../services/achievementService";
+import { AchievementGrid } from "../components/AchievementGrid";
 import { PasswordField } from "../components/PasswordField";
 import { ProfileAvatar } from "../components/ProfileAvatar";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase, requireSupabase } from "../lib/supabase";
 import { updateAvatarPath, updateProfile } from "../services/profileService";
-import type { ProfileVisibility, Program } from "../types/database";
+import type { AchievementProgress, ProfileVisibility, Program } from "../types/database";
 
 const programs: Program[] = ["FLL", "FTC", "FRC", "General FIRST"];
 
@@ -17,6 +19,35 @@ export function ProfilePage() {
   const [message, setMessage] = useState<string | null>(null);
   const [messageError, setMessageError] = useState(false);
   const [passwordBusy, setPasswordBusy] = useState(false);
+  const [achievements, setAchievements] = useState<AchievementProgress[]>([]);
+  const [achievementsLoading, setAchievementsLoading] = useState(true);
+  const [achievementsError, setAchievementsError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    if (!user || user.is_anonymous) {
+      setAchievements([]);
+      setAchievementsError(null);
+      setAchievementsLoading(false);
+      return () => {
+        active = false;
+      };
+    }
+
+    setAchievementsLoading(true);
+    setAchievementsError(null);
+    void getMyAchievementProgress().then((result) => {
+      if (active) setAchievements(result);
+    }).catch((loadError: unknown) => {
+      if (active) setAchievementsError(loadError instanceof Error ? loadError.message : "Achievements could not be loaded.");
+    }).finally(() => {
+      if (active) setAchievementsLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.id, user?.is_anonymous]);
+
   if (!user) return null;
   const currentUser = user;
 
@@ -28,6 +59,18 @@ export function ProfilePage() {
       setMessage(error instanceof Error
         ? `Your profile could not be loaded: ${error.message}`
         : "Your profile could not be loaded. Check the latest Supabase migrations and project configuration, then retry.");
+    }
+  }
+
+  async function handleAchievementsRetry() {
+    setAchievementsLoading(true);
+    setAchievementsError(null);
+    try {
+      setAchievements(await getMyAchievementProgress());
+    } catch (error) {
+      setAchievementsError(error instanceof Error ? error.message : "Achievements could not be loaded.");
+    } finally {
+      setAchievementsLoading(false);
     }
   }
 
@@ -235,7 +278,7 @@ export function ProfilePage() {
                   />
                   <span>
                     Show my display name and statistics on public leaderboards
-                    <small>Off by default. When off, your name and results are excluded from global and quiz leaderboards. Your picture appears only when your profile is public; team leaderboards remain visible to teammates.</small>
+                    <small>Off by default. When off, your name and results are excluded from global and quiz leaderboards, and earned badges stay off your public profile. Your picture appears only when your profile is public; team leaderboards remain visible to teammates.</small>
                   </span>
                 </label>
                 <div className="form-actions">
@@ -243,6 +286,22 @@ export function ProfilePage() {
                   <button className="button button-primary" type="submit" disabled={saving}><Save size={16} aria-hidden="true" /> {saving ? "Saving…" : "Save changes"}</button>
                 </div>
               </form>
+            </section>
+
+            <section className="panel account-panel">
+              <div className="panel-heading">
+                <div><span className="eyebrow">Earned through real activity</span><h2>Achievements</h2></div>
+                <span className="security-icon"><Award size={18} aria-hidden="true" /></span>
+              </div>
+              <p className="panel-description">Progress is based on completed quizzes, published quizzes, and verified live-game answers.</p>
+              {achievementsLoading && <div className="page-status" role="status">Loading achievements…</div>}
+              {achievementsError && (
+                <div className="notice notice-error" role="alert">
+                  <strong>Achievements could not be loaded.</strong> {achievementsError}
+                  <button className="text-button" type="button" onClick={() => void handleAchievementsRetry()}>Retry</button>
+                </div>
+              )}
+              {!achievementsLoading && !achievementsError && <AchievementGrid achievements={achievements} showProgress />}
             </section>
 
             <section className="panel account-panel">

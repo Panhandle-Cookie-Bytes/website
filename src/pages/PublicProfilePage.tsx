@@ -1,26 +1,40 @@
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, LockKeyhole } from "lucide-react";
+import { AchievementGrid } from "../components/AchievementGrid";
 import { ProfileAvatar } from "../components/ProfileAvatar";
+import { getPublicProfileAchievements } from "../services/achievementService";
 import { getPublicProfile } from "../services/profileService";
-import type { Profile } from "../types/database";
+import type { AchievementProgress, Profile } from "../types/database";
 
 export function PublicProfilePage() {
   const { username = "" } = useParams();
   const [profile, setProfile] = useState<Omit<Profile, "public_leaderboard_opt_in"> | null>(null);
+  const [achievements, setAchievements] = useState<AchievementProgress[]>([]);
   const [loading, setLoading] = useState(true);
+  const [achievementsLoading, setAchievementsLoading] = useState(true);
+  const [achievementsError, setAchievementsError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
     setLoading(true);
     setError(null);
+    setAchievementsLoading(true);
+    setAchievementsError(null);
     void getPublicProfile(username).then((result) => {
       if (active) setProfile(result);
     }).catch((loadError: unknown) => {
       if (active) setError(loadError instanceof Error ? loadError.message : "Could not load this profile.");
     }).finally(() => {
       if (active) setLoading(false);
+    });
+    void getPublicProfileAchievements(username).then((result) => {
+      if (active) setAchievements(result);
+    }).catch((loadError: unknown) => {
+      if (active) setAchievementsError(loadError instanceof Error ? loadError.message : "Achievements could not be loaded.");
+    }).finally(() => {
+      if (active) setAchievementsLoading(false);
     });
     return () => {
       active = false;
@@ -50,6 +64,16 @@ export function PublicProfilePage() {
           <p className="joined-line">Member since {new Date(profile.created_at).toLocaleDateString(undefined, { year: "numeric", month: "long" })}</p>
         </div>
       </article>
+      {achievementsLoading && <div className="page-status" role="status">Loading achievements…</div>}
+      {achievementsError && <p className="notice notice-error" role="alert">Achievements could not be loaded: {achievementsError}</p>}
+      {!achievementsLoading && !achievementsError && achievements.length > 0 && (
+        <section className="panel public-achievements">
+          <div className="panel-heading">
+            <div><span className="eyebrow">Earned through real activity</span><h2>Achievements</h2></div>
+          </div>
+          <AchievementGrid achievements={achievements} />
+        </section>
+      )}
     </section>
   );
 }

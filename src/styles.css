@@ -351,6 +351,18 @@ p { color: var(--muted); }
 .account-email strong { color: #e3eded; font-size: 12px; font-weight: 500; overflow-wrap: anywhere; }
 .account-sections { display: grid; gap: 17px; }
 .account-panel { padding: 23px; }
+.achievement-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.achievement-card { display: grid; grid-template-columns: 35px minmax(0, 1fr); align-items: start; gap: 10px; min-width: 0; padding: 13px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 10px; background: rgba(255, 255, 255, 0.025); }
+.achievement-card.is-earned { border-color: rgba(91, 192, 190, 0.35); background: rgba(91, 192, 190, 0.06); }
+.achievement-icon { display: grid; width: 35px; height: 35px; place-items: center; border: 1px solid rgba(255, 255, 255, 0.13); border-radius: 10px; color: #9eb3b7; background: rgba(255, 255, 255, 0.04); }
+.achievement-card.is-earned .achievement-icon { border-color: rgba(91, 192, 190, 0.34); color: var(--teal); background: rgba(91, 192, 190, 0.1); }
+.achievement-copy { min-width: 0; }
+.achievement-copy h3 { margin: 0; color: #eaf3f2; font-size: 12px; }
+.achievement-copy p { margin: 4px 0 8px; color: #9eb3b7; font-size: 10px; line-height: 1.5; }
+.achievement-copy small { color: #9eb3b7; font-size: 9px; }
+.achievement-copy .achievement-earned-label { color: var(--teal); font-weight: 700; }
+.achievement-progress { height: 5px; overflow: hidden; margin: 0 0 5px; border-radius: 99px; background: rgba(255, 255, 255, 0.09); }
+.achievement-progress span { display: block; height: 100%; border-radius: inherit; background: var(--teal); transition: width 180ms ease; }
 .panel-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 18px; }
 .panel-heading .eyebrow { font-size: 9px; }
 .panel-heading h2 { margin: 3px 0 0; font-size: 20px; }
@@ -381,6 +393,8 @@ p { color: var(--muted); }
 .public-bio { max-width: 560px; margin: 13px 0; color: #d0dddd; }
 .program-tag { display: inline-flex; padding: 4px 9px; border: 1px solid rgba(91, 192, 190, 0.27); border-radius: 99px; color: var(--teal); font-size: 10px; }
 .joined-line { margin: 15px 0 0; font-size: 11px; }
+.public-achievements { margin-top: 16px; padding: 23px; }
+.public-achievements .panel-heading { margin-bottom: 14px; }
 .global-error { padding: 10px 0; color: #ffd2d0; background: rgba(157, 57, 61, 0.2); font-size: 12px; }
 .home-profile-error { width: min(var(--content), calc(100% - 48px)); margin: 20px auto 0; }
 .home-profile-error .notice { margin: 0; }
@@ -1002,6 +1016,8 @@ p { color: var(--muted); }
   .public-profile-card { padding-right: 19px; padding-left: 19px; }
   .profile-cover { margin-right: -19px; margin-left: -19px; }
   .public-profile-copy h1 { font-size: 27px; }
+  .achievement-grid { grid-template-columns: 1fr; }
+  .public-achievements { padding: 17px 14px; }
   .footer-inner { flex-wrap: wrap; }
   .footer-inner > p { order: 3; width: 100%; flex-basis: 100%; }
   .site-version { margin-left: auto; }
