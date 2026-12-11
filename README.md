@@ -1,6 +1,6 @@
 # Robotics Quizzes
 
-A FIRST Robotics learning platform built with React, TypeScript, Vite, and Supabase. Phases 1–9 provide authentication and privacy-aware profiles, team spaces and role-based membership, quiz authoring and practice, and a personalized dashboard. Phase 10 adds live games, Phase 11 adds privacy-controlled leaderboards, Phase 12 adds verified achievements, Phase 13 adds quiz management, and Phase 14 adds public profiles with configurable statistics and team-affiliation sharing.
+A FIRST Robotics learning platform built with React, TypeScript, Vite, and Supabase. Phases 1–9 provide authentication and privacy-aware profiles, team spaces and role-based membership, quiz authoring and practice, and a personalized dashboard. Phase 10 adds live games, Phase 11 adds privacy-controlled leaderboards, Phase 12 adds verified achievements, Phase 13 adds quiz management, Phase 14 adds public profiles with configurable statistics and team-affiliation sharing, and Phase 15 adds account settings and safe account deletion.
 
 ## Stack and theme
 
@@ -55,6 +55,7 @@ In the Supabase project, open **SQL Editor** and run these files in order:
 18. [`supabase/migrations/20261210170000_phase12_achievements.sql`](./supabase/migrations/20261210170000_phase12_achievements.sql) — stores achievement progress, awards milestones from verified quiz/live-game events, backfills only achievements supported by existing activity, and adds privacy-safe profile RPCs.
 19. [`supabase/migrations/20261211120000_phase13_my_quizzes.sql`](./supabase/migrations/20261211120000_phase13_my_quizzes.sql) — adds protected quiz management RPCs for favorites, duplication, publishing, statistics, and deletion, preserving historical attempts and image access.
 20. [`supabase/migrations/20261211130000_phase14_user_profile.sql`](./supabase/migrations/20261211130000_phase14_user_profile.sql) — adds opt-in controls for public profile statistics and team affiliations, plus privacy-checked RPCs for public profiles, public quiz activity, and public team affiliations.
+21. [`supabase/migrations/20261211140000_phase15_settings.sql`](./supabase/migrations/20261211140000_phase15_settings.sql) — stores notification preferences and adds privacy-safe account anonymization, quiz succession, and deletion safeguards.
 
 If earlier migrations have already been applied, run only the migrations you have not applied yet. Do not skip Phase 2; Phase 3 and Phase 4 depend on its team tables and access helpers.
 
@@ -69,6 +70,8 @@ In **Authentication → URL Configuration**:
 In **Authentication → Providers**, enable email/password and email confirmations. To use Google or GitHub, enable each provider and configure its OAuth credentials. In the Google/GitHub developer console, use the Supabase callback URL shown in provider settings (`https://<project-ref>.supabase.co/auth/v1/callback`). Users return to `/auth/callback` after authentication.
 
 Email/password registration requires entering the same password twice. Password fields on sign-in, registration, reset, and account security screens include an eye control that reveals the password only while pressed.
+
+Deploy the account-deletion Edge Function with `supabase functions deploy delete-account`. Keep `SUPABASE_SERVICE_ROLE_KEY` available only to Supabase Edge Functions; never add it to frontend environment variables.
 
 Enable **Anonymous Sign-Ins** in Supabase Auth so guests can join a live room without a permanent account. Guest sessions are still authenticated Supabase sessions, which lets the database associate answers with a player and restore the player after a refresh. Guests can connect Google or GitHub from the final leaderboard; OAuth providers must be enabled and the site callback URL must be allowed.
 
@@ -109,15 +112,22 @@ npm run deploy
 - `/about` — project mission and creator profiles.
 - `/explore` — public quiz explorer with search, FIRST program/category/difficulty filters, and sorting.
 - `/leaderboards` — global player rankings, team leaderboards, and scores for public quizzes with all-time, monthly, and weekly filters.
+- `/settings` — account details, appearance, privacy, notification preferences, sign-out, and account deletion.
 - `/users/:username` — public profile, with opt-in quiz statistics, recent public quiz activity, public team affiliations, and eligible achievements.
 
 The signed-out homepage includes platform information, public quizzes ranked by completed attempts, and account creation links. The signed-in homepage shows your teams, recent quiz activity, recommendations based on your preferred FIRST program and team assignments, and database-derived completed quiz, score, correct-answer, and streak statistics. Users without activity see empty states instead of fabricated progress. The Phase 4 migration only exposes published public quiz metadata to anonymous visitors; private quizzes, answer keys, and personal dashboard data remain restricted.
 
-Public global and quiz leaderboards include only users who opt in under Profile settings; the setting is off by default. These boards never expose email addresses or usernames, and show a profile picture only when the user's profile is public. Team member rankings are available only to members of that team. Public team competitions include aggregate results from public quizzes and opted-in participants only, and require at least three eligible participants before a team appears. Time filters use calendar months and weeks (Monday through Sunday).
+Public global and quiz leaderboards include only users who opt in under Settings; the setting is off by default. These boards never expose email addresses or usernames, and show a profile picture only when the user's profile is public. Team member rankings are available only to members of that team. Public team competitions include aggregate results from public quizzes and opted-in participants only, and require at least three eligible participants before a team appears. Time filters use calendar months and weeks (Monday through Sunday).
 
 ### Public profiles and privacy
 
 Users can make their profile public or private independently of three opt-ins: public leaderboard participation, public quiz statistics/activity, and public team affiliations. All profile data starts private unless the user enables sharing. Public profile pages contain only the display name, profile picture, optional biography/program, and member-since date; the public profile RPC uses an explicit allowlist and does not return email, authentication credentials, or a profile-ID field. Statistics and recent activity are returned only when both the profile is public and the user enables public statistics, and include completed attempts on currently published public quizzes only. Private and team-only quizzes are excluded. Team names/numbers are shown only when the user enables team sharing and the team itself is public; private-team memberships are never revealed. Earned achievements retain the Phase 12 rule and appear only for public profiles whose owner opted into public leaderboards. The user's email and other authentication data are never exposed.
+
+### Settings and account deletion
+
+The Settings page lets users change their display name, username, verified email address, password, public-profile privacy controls, and local light/dark/system appearance. Notification preferences are stored per account, but notification delivery is not yet enabled. Email changes remain pending until the verification flow completes.
+
+Account deletion requires typing `DELETE`, confirming the action, transferring ownership of every team in Team Settings, and naming an active account to receive any quizzes the user created. The Supabase Edge Function validates the signed-in user and uses the service-role key only server-side. Auth credentials and email are deleted, any legacy email copy in `profiles` is cleared, the profile picture is removed, invitations created by the account are disabled, and retained quiz/game records are anonymized as “Deleted user” with public privacy options turned off. Required quiz-attempt and live-game history remains attached to the anonymized profile; current team memberships, favorites, and achievement progress are removed, while aggregate quiz ratings remain to preserve platform integrity. Quiz ownership is transferred before deletion. The database refuses deletion if team ownership or quiz succession requirements are unmet.
 
 ### Achievements
 
@@ -202,6 +212,17 @@ Correct answers are not readable through the normal quiz/question APIs or sent t
 4. Enable team-affiliation sharing while belonging to both public and private teams. Verify only the public team appears; turn sharing off and confirm all team affiliations disappear.
 5. Toggle leaderboard opt-in separately from the other settings. Confirm leaderboard visibility and earned-achievement visibility continue following the opt-in, while public statistics and team sharing follow their own controls.
 6. Confirm all privacy settings persist after reload, private profile settings cannot be read through public RPCs, and the settings can be changed without exposing personal account details.
+
+## Test Phase 15
+
+1. Apply the Phase 15 migration after Phase 14 and deploy the `delete-account` Supabase Edge Function.
+2. Open `/settings`. Update the display name and username, request an email change, and confirm the email changes only after using the verification link. Change the password and verify the new credentials work.
+3. Switch between light, dark, and system appearance. Confirm the selected mode applies across navigation and pages and persists after reload; system mode follows the device preference.
+4. Change each notification preference and confirm it persists after reload. Notification delivery is not active in this release.
+5. Sign out from Settings and sign in again. Confirm the account and privacy controls remain available.
+6. Attempt account deletion while still owning a team; verify the request is refused and transfer ownership in the team’s settings. If the account owns quizzes, name an active successor; verify invalid or missing successors are rejected.
+7. Delete a test account after transferring its team ownership and quizzes. Confirm sign-in is removed, the avatar is deleted, public privacy options are disabled, invitations are disabled, and retained quiz/team/live-game records display only the anonymized “Deleted user” identity.
+8. Verify the Edge Function is the only client-facing path that uses the service-role key; do not expose that key in Cloudflare or Vite frontend variables.
 
 ## Test Phase 3
 
@@ -300,4 +321,4 @@ npm run build
 npm run preview
 ```
 
-The footer version is `0:03:4`; for each future website change, increment its last segment and roll over from 9 to 1 while incrementing the segment to its left.
+The current footer version is `0:03:9`.

@@ -11,6 +11,12 @@ export type ProfileVisibility = "private" | "public";
 export type TeamVisibility = "private" | "public";
 export type TeamRole = "owner" | "coach" | "student";
 
+export interface NotificationPreferences {
+  notify_team_invitations: boolean;
+  notify_quiz_activity: boolean;
+  notify_achievements: boolean;
+}
+
 export type Profile = {
   id: string;
   username: string | null;
@@ -1086,6 +1092,22 @@ export interface Database {
           public_stats_opt_in: boolean;
           public_team_affiliations_opt_in: boolean;
         }[];
+      };
+      get_my_notification_preferences: {
+        Args: Record<string, never>;
+        Returns: NotificationPreferences[];
+      };
+      update_my_notification_preferences: {
+        Args: {
+          _notify_team_invitations: boolean;
+          _notify_quiz_activity: boolean;
+          _notify_achievements: boolean;
+        };
+        Returns: undefined;
+      };
+      prepare_my_account_deletion: {
+        Args: { _successor_username: string | null };
+        Returns: undefined;
       };
       get_public_profile: {
         Args: { _username: string };

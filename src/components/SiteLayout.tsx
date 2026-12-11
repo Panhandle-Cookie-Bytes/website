@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 
-const APP_VERSION = "0:03:8";
+const APP_VERSION = "0:03:9";
 
 export function SiteLayout() {
   const { user, profile, signOut } = useAuth();
@@ -59,7 +59,7 @@ export function SiteLayout() {
                 <NavLink to="/quizzes" onClick={closeMenu}>My quizzes</NavLink>
                 <NavLink to="/games" onClick={closeMenu}>Live games</NavLink>
                 <NavLink to="/teams" onClick={closeMenu}>My teams</NavLink>
-                <NavLink to="/profile" onClick={closeMenu}>Profile</NavLink>
+                <NavLink to="/settings" onClick={closeMenu}>Settings</NavLink>
                 <button className="nav-action" type="button" onClick={() => void handleSignOut()}>
                   Sign out
                 </button>
@@ -79,7 +79,7 @@ export function SiteLayout() {
             )}
           </nav>
           {user && !user.is_anonymous && (
-            <Link className="account-chip" to="/profile" aria-label="Open your profile">
+            <Link className="account-chip" to="/settings" aria-label="Open your settings">
               <span className="account-chip-avatar" aria-hidden="true">
                 {(profile?.display_name || user.email || "A").slice(0, 1).toUpperCase()}
               </span>

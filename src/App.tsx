@@ -53,6 +53,14 @@ function AppRoutes() {
           )}
         />
         <Route
+          path="settings"
+          element={(
+            <RouteGuard>
+              <ProfilePage />
+            </RouteGuard>
+          )}
+        />
+        <Route
           path="teams"
           element={(
             <RouteGuard>
