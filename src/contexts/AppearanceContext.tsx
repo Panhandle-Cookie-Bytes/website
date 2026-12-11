@@ -23,9 +23,9 @@ function readPreference(): AppearancePreference {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (stored === "light" || stored === "dark" || stored === "system") return stored;
   } catch {
-    return "system";
+    return "dark";
   }
-  return "system";
+  return "dark";
 }
 
 export function AppearanceProvider({ children }: { children: ReactNode }) {

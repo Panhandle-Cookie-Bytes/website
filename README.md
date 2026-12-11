@@ -159,7 +159,7 @@ Users can make their profile public or private independently of three opt-ins: p
 
 ### Settings and account deletion
 
-The Settings page lets users change their display name, username, verified email address, password, public-profile privacy controls, and local light/dark/system appearance. Notification preferences are stored per account, but notification delivery is not yet enabled. Email changes remain pending until the verification flow completes.
+The Settings page lets users change their display name, username, verified email address, password, public-profile privacy controls, and local light/dark/system appearance. The appearance choices show palette previews: light mode uses the light palette, and dark mode uses the original brand palette. Dark mode is the default for devices without a saved preference. Notification preferences are stored per account, but notification delivery is not yet enabled. Email changes remain pending until the verification flow completes.
 
 Account deletion requires typing `DELETE`, confirming the action, transferring ownership of every team in Team Settings, and naming an active account to receive any quizzes the user created. The Supabase Edge Function validates the signed-in user and uses the service-role key only server-side. Auth credentials and email are deleted, any legacy email copy in `profiles` is cleared, the profile picture is removed, invitations created by the account are disabled, and retained quiz/game records are anonymized as “Deleted user” with public privacy options turned off. Required quiz-attempt and live-game history remains attached to the anonymized profile; current team memberships, favorites, and achievement progress are removed, while aggregate quiz ratings remain to preserve platform integrity. Quiz ownership is transferred before deletion. The database refuses deletion if team ownership or quiz succession requirements are unmet.
 
@@ -251,7 +251,7 @@ Correct answers are not readable through the normal quiz/question APIs or sent t
 
 1. Apply the Phase 15 migration after Phase 14 and deploy the `delete-account` Supabase Edge Function.
 2. Open `/settings`. Update the display name and username, request an email change, and confirm the email changes only after using the verification link. Change the password and verify the new credentials work.
-3. Switch between light, dark, and system appearance. Confirm the selected mode applies across navigation and pages and persists after reload; system mode follows the device preference.
+3. Confirm a device without a saved appearance preference starts in dark mode with the original brand palette. Switch between light, dark, and system appearance; verify the selected mode applies across navigation and pages and persists after reload, and system mode follows the device preference.
 4. Change each notification preference and confirm it persists after reload. Notification delivery is not active in this release.
 5. Sign out from Settings and sign in again. Confirm the account and privacy controls remain available.
 6. Attempt account deletion while still owning a team; verify the request is refused and transfer ownership in the team’s settings. If the account owns quizzes, name an active successor; verify invalid or missing successors are rejected.

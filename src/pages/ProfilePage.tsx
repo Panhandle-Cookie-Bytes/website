@@ -1,11 +1,11 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Award, Camera, Check, ExternalLink, LockKeyhole, Monitor, Save, Sun, Trash2 } from "lucide-react";
+import { Award, Camera, Check, ExternalLink, LockKeyhole, Monitor, Moon, Save, Sun, Trash2 } from "lucide-react";
 import { getMyAchievementProgress } from "../services/achievementService";
 import { AchievementGrid } from "../components/AchievementGrid";
 import { PasswordField } from "../components/PasswordField";
 import { ProfileAvatar } from "../components/ProfileAvatar";
-import { useAppearance } from "../contexts/AppearanceContext";
+import { useAppearance, type AppearancePreference } from "../contexts/AppearanceContext";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase, requireSupabase } from "../lib/supabase";
 import { updateAvatarPath, updateProfile } from "../services/profileService";
@@ -286,12 +286,7 @@ export function ProfilePage() {
     }
   }
 
-  function handleAppearanceChange(event: ChangeEvent<HTMLSelectElement>) {
-    const nextPreference = event.currentTarget.value;
-    if (nextPreference !== "light" && nextPreference !== "dark" && nextPreference !== "system") {
-      setAppearanceMessage("Choose a valid appearance preference.");
-      return;
-    }
+  function handleAppearanceChange(nextPreference: AppearancePreference) {
     try {
       setPreference(nextPreference);
       setAppearanceMessage("Appearance preference saved on this device.");
@@ -504,8 +499,24 @@ export function ProfilePage() {
 
             <section className="panel account-panel">
               <div className="panel-heading"><div><span className="eyebrow">Appearance</span><h2>Color mode</h2></div><span className="security-icon"><Sun size={18} aria-hidden="true" /></span></div>
-              <p className="panel-description">Choose a mode for this device. System follows your operating-system preference.</p>
-              <label className="field"><span>Appearance</span><select value={preference} onChange={handleAppearanceChange}><option value="light">Light mode</option><option value="dark">Dark mode</option><option value="system">System preference</option></select></label>
+              <p className="panel-description">Choose light colors, the original dark palette, or follow your device setting.</p>
+              <div className="appearance-options" role="group" aria-label="Choose color mode">
+                <button className={`appearance-choice${preference === "light" ? " is-selected" : ""}`} type="button" aria-pressed={preference === "light"} onClick={() => handleAppearanceChange("light")}>
+                  <Sun size={17} aria-hidden="true" />
+                  <span className="appearance-choice-label"><strong>Light mode</strong><small>Light palette</small></span>
+                  <span className="appearance-swatch appearance-swatch-light" aria-hidden="true" />
+                </button>
+                <button className={`appearance-choice${preference === "dark" ? " is-selected" : ""}`} type="button" aria-pressed={preference === "dark"} onClick={() => handleAppearanceChange("dark")}>
+                  <Moon size={17} aria-hidden="true" />
+                  <span className="appearance-choice-label"><strong>Dark mode</strong><small>Original palette</small></span>
+                  <span className="appearance-swatch appearance-swatch-dark" aria-hidden="true" />
+                </button>
+                <button className={`appearance-choice${preference === "system" ? " is-selected" : ""}`} type="button" aria-pressed={preference === "system"} onClick={() => handleAppearanceChange("system")}>
+                  <Monitor size={17} aria-hidden="true" />
+                  <span className="appearance-choice-label"><strong>System</strong><small>Use device setting</small></span>
+                  <span className="appearance-swatch appearance-swatch-system" aria-hidden="true" />
+                </button>
+              </div>
               {appearanceMessage && <p className="settings-inline-status" role="status"><Monitor size={14} aria-hidden="true" />{appearanceMessage}</p>}
             </section>
 
