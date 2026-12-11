@@ -1,6 +1,6 @@
 # Robotics Quizzes
 
-A FIRST Robotics learning platform built with React, TypeScript, Vite, and Supabase. Phase 1 provides authentication and profiles. Phase 2 adds team spaces and role-based membership. Phase 3 adds quiz authoring, discovery, team assignments, practice, scoring, and answer review. Phase 4 adds a personalized homepage dashboard. Phase 5 adds hosted live quiz rooms with synchronized questions, timed scoring, and results. Phase 6 adds team logos, team activity, statistics, and leaderboards. Phase 7 adds public quiz discovery, ratings, favorites, and safe question previews.
+A FIRST Robotics learning platform built with React, TypeScript, Vite, and Supabase. Phases 1–9 provide authentication and privacy-aware profiles, team spaces and role-based membership, quiz authoring and practice, and a personalized dashboard. Phase 10 adds live games, Phase 11 adds privacy-controlled leaderboards, Phase 12 adds verified achievements, Phase 13 adds quiz management, and Phase 14 adds public profiles with configurable statistics and team-affiliation sharing.
 
 ## Stack and theme
 
@@ -54,6 +54,7 @@ In the Supabase project, open **SQL Editor** and run these files in order:
 17. [`supabase/migrations/20261210160000_phase11_leaderboards.sql`](./supabase/migrations/20261210160000_phase11_leaderboards.sql) — adds privacy-controlled public player and quiz leaderboards, private team member rankings, and aggregate public team competitions.
 18. [`supabase/migrations/20261210170000_phase12_achievements.sql`](./supabase/migrations/20261210170000_phase12_achievements.sql) — stores achievement progress, awards milestones from verified quiz/live-game events, backfills only achievements supported by existing activity, and adds privacy-safe profile RPCs.
 19. [`supabase/migrations/20261211120000_phase13_my_quizzes.sql`](./supabase/migrations/20261211120000_phase13_my_quizzes.sql) — adds protected quiz management RPCs for favorites, duplication, publishing, statistics, and deletion, preserving historical attempts and image access.
+20. [`supabase/migrations/20261211130000_phase14_user_profile.sql`](./supabase/migrations/20261211130000_phase14_user_profile.sql) — adds opt-in controls for public profile statistics and team affiliations, plus privacy-checked RPCs for public profiles, public quiz activity, and public team affiliations.
 
 If earlier migrations have already been applied, run only the migrations you have not applied yet. Do not skip Phase 2; Phase 3 and Phase 4 depend on its team tables and access helpers.
 
@@ -108,10 +109,15 @@ npm run deploy
 - `/about` — project mission and creator profiles.
 - `/explore` — public quiz explorer with search, FIRST program/category/difficulty filters, and sorting.
 - `/leaderboards` — global player rankings, team leaderboards, and scores for public quizzes with all-time, monthly, and weekly filters.
+- `/users/:username` — public profile, with opt-in quiz statistics, recent public quiz activity, public team affiliations, and eligible achievements.
 
 The signed-out homepage includes platform information, public quizzes ranked by completed attempts, and account creation links. The signed-in homepage shows your teams, recent quiz activity, recommendations based on your preferred FIRST program and team assignments, and database-derived completed quiz, score, correct-answer, and streak statistics. Users without activity see empty states instead of fabricated progress. The Phase 4 migration only exposes published public quiz metadata to anonymous visitors; private quizzes, answer keys, and personal dashboard data remain restricted.
 
 Public global and quiz leaderboards include only users who opt in under Profile settings; the setting is off by default. These boards never expose email addresses or usernames, and show a profile picture only when the user's profile is public. Team member rankings are available only to members of that team. Public team competitions include aggregate results from public quizzes and opted-in participants only, and require at least three eligible participants before a team appears. Time filters use calendar months and weeks (Monday through Sunday).
+
+### Public profiles and privacy
+
+Users can make their profile public or private independently of three opt-ins: public leaderboard participation, public quiz statistics/activity, and public team affiliations. All profile data starts private unless the user enables sharing. Public profile pages contain only the display name, profile picture, optional biography/program, and member-since date; the public profile RPC uses an explicit allowlist and does not return email, authentication credentials, or a profile-ID field. Statistics and recent activity are returned only when both the profile is public and the user enables public statistics, and include completed attempts on currently published public quizzes only. Private and team-only quizzes are excluded. Team names/numbers are shown only when the user enables team sharing and the team itself is public; private-team memberships are never revealed. Earned achievements retain the Phase 12 rule and appear only for public profiles whose owner opted into public leaderboards. The user's email and other authentication data are never exposed.
 
 ### Achievements
 
@@ -176,6 +182,7 @@ Correct answers are not readable through the normal quiz/question APIs or sent t
 3. Finish a quiz with a 100% score; complete an Advanced or Expert FLL/FTC/FRC quiz; and score at least 90% on a Game Rules quiz. Confirm only the corresponding achievements unlock.
 4. Publish a quiz and answer a timed live-game question correctly. Confirm Quiz Creator and Quick Thinker unlock from those actions.
 5. Complete a live game created from a quiz already assigned to one of your teams after answering at least one question. Confirm Team Player unlocks; an unassigned quiz or an unfinished game must not unlock it.
+6. Verify existing progress reflects only matching Supabase activity. On a public profile, confirm earned achievements appear only when profile visibility is public and public leaderboard opt-in is enabled; turn opt-in off and confirm they disappear.
 
 ## Test Phase 13
 
@@ -186,7 +193,15 @@ Correct answers are not readable through the normal quiz/question APIs or sent t
 5. Remove a quiz from Favorites and verify the change persists after reloading. Confirm favorites that are no longer accessible do not reveal private quiz information.
 6. Confirm deletion requires browser confirmation, succeeds for an unassigned quiz with no attempts, and is refused for quizzes with historical attempts or team assignments. Confirm assigned quizzes cannot be unpublished until unassigned.
 7. Verify statistics contain aggregate counts/scores only, with no learner names or personal information. Test the tabs and action buttons on desktop and a narrow mobile viewport.
-6. Verify existing progress reflects only matching Supabase activity. On a public profile, confirm earned achievements appear only when profile visibility is public and public leaderboard opt-in is enabled; turn opt-in off and confirm they disappear.
+
+## Test Phase 14
+
+1. Apply the Phase 14 migration after Phases 1–13.
+2. With two registered accounts, make one profile public and verify only its display name, picture, optional bio/program, and member-since date appear. Confirm the public profile RPCs return no email or standalone profile-ID field; private profiles remain unavailable.
+3. Leave statistics and team-affiliation sharing off. Verify no statistics, recent activity, or teams appear on the public profile. Enable statistics and complete both public and team/private quizzes; verify only completions for currently published public quizzes contribute to stats and recent activity.
+4. Enable team-affiliation sharing while belonging to both public and private teams. Verify only the public team appears; turn sharing off and confirm all team affiliations disappear.
+5. Toggle leaderboard opt-in separately from the other settings. Confirm leaderboard visibility and earned-achievement visibility continue following the opt-in, while public statistics and team sharing follow their own controls.
+6. Confirm all privacy settings persist after reload, private profile settings cannot be read through public RPCs, and the settings can be changed without exposing personal account details.
 
 ## Test Phase 3
 

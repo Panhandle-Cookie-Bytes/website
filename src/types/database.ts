@@ -20,8 +20,41 @@ export type Profile = {
   preferred_program: Program | null;
   profile_visibility: ProfileVisibility;
   public_leaderboard_opt_in: boolean;
+  public_stats_opt_in: boolean;
+  public_team_affiliations_opt_in: boolean;
   created_at: string;
 };
+
+export interface PublicProfile {
+  username: string;
+  display_name: string;
+  avatar_url: string | null;
+  bio: string;
+  preferred_program: Program | null;
+  created_at: string;
+}
+
+export interface PublicProfileStats {
+  public_completed_attempts: number;
+  unique_public_quizzes_completed: number;
+  average_public_score: number | null;
+  public_correct_answers: number;
+  public_quizzes_created: number;
+}
+
+export interface PublicProfileTeam {
+  team_name: string;
+  team_number: string;
+  program: Program;
+}
+
+export interface PublicProfileActivity {
+  quiz_id: string;
+  quiz_title: string;
+  program: Program;
+  score: number;
+  occurred_at: string;
+}
 
 export interface AchievementProgress {
   achievement_id: string;
@@ -378,6 +411,8 @@ export interface Database {
           preferred_program?: Program | null;
           profile_visibility?: ProfileVisibility;
           public_leaderboard_opt_in?: boolean;
+          public_stats_opt_in?: boolean;
+          public_team_affiliations_opt_in?: boolean;
           created_at?: string;
         };
         Update: {
@@ -388,6 +423,8 @@ export interface Database {
           preferred_program?: Program | null;
           profile_visibility?: ProfileVisibility;
           public_leaderboard_opt_in?: boolean;
+          public_stats_opt_in?: boolean;
+          public_team_affiliations_opt_in?: boolean;
         };
         Relationships: [];
       };
@@ -1042,6 +1079,29 @@ export interface Database {
       get_public_profile_achievements: {
         Args: { _username: string };
         Returns: AchievementProgress[];
+      };
+      get_my_profile_privacy_preferences: {
+        Args: Record<string, never>;
+        Returns: {
+          public_stats_opt_in: boolean;
+          public_team_affiliations_opt_in: boolean;
+        }[];
+      };
+      get_public_profile: {
+        Args: { _username: string };
+        Returns: PublicProfile[];
+      };
+      get_public_profile_stats: {
+        Args: { _username: string };
+        Returns: PublicProfileStats[];
+      };
+      get_public_profile_teams: {
+        Args: { _username: string };
+        Returns: PublicProfileTeam[];
+      };
+      get_public_profile_activity: {
+        Args: { _username: string; _limit?: number };
+        Returns: PublicProfileActivity[];
       };
       set_team_logo: {
         Args: { _team_id: string; _logo_path: string | null };

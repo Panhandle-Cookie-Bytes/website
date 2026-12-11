@@ -395,6 +395,24 @@ p { color: var(--muted); }
 .joined-line { margin: 15px 0 0; font-size: 11px; }
 .public-achievements { margin-top: 16px; padding: 23px; }
 .public-achievements .panel-heading { margin-bottom: 14px; }
+.public-profile-section { margin-top: 16px; padding: 23px; }
+.public-profile-section .panel-heading { margin-bottom: 14px; }
+.public-profile-stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(125px, 1fr)); gap: 10px; }
+.public-profile-stat-grid > div { display: grid; min-height: 78px; align-content: center; gap: 5px; padding: 12px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 9px; background: rgba(255, 255, 255, 0.025); }
+.public-profile-stat-grid strong { color: var(--teal); font: 600 21px var(--display); }
+.public-profile-stat-grid span, .public-profile-team-list li > span { color: #a7bdc2; font-size: 10px; }
+.public-profile-team-list, .public-profile-activity { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.public-profile-team-list li { display: grid; gap: 4px; padding: 12px; border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 8px; background: rgba(255, 255, 255, 0.025); }
+.public-profile-team-list li > strong { color: #eaf3f2; font-size: 12px; }
+.public-profile-activity li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+.public-profile-activity li:first-child { border-top: 0; }
+.public-profile-activity li > div, .public-profile-activity-meta { display: flex; align-items: center; gap: 9px; }
+.public-profile-activity li > div { min-width: 0; }
+.public-profile-activity li > div a { overflow: hidden; color: #eaf3f2; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.public-profile-activity li > div a:hover { color: var(--teal); }
+.public-profile-activity .program-tag { flex: 0 0 auto; }
+.public-profile-activity-meta { flex: 0 0 auto; color: #a7bdc2; font-size: 10px; }
+.public-profile-activity-meta strong { color: var(--teal); }
 .global-error { padding: 10px 0; color: #ffd2d0; background: rgba(157, 57, 61, 0.2); font-size: 12px; }
 .home-profile-error { width: min(var(--content), calc(100% - 48px)); margin: 20px auto 0; }
 .home-profile-error .notice { margin: 0; }
@@ -1032,6 +1050,9 @@ p { color: var(--muted); }
   .public-profile-card { padding-right: 19px; padding-left: 19px; }
   .profile-cover { margin-right: -19px; margin-left: -19px; }
   .public-profile-copy h1 { font-size: 27px; }
+  .public-profile-section { padding: 17px 14px; }
+  .public-profile-activity li { align-items: flex-start; flex-direction: column; gap: 6px; }
+  .public-profile-activity-meta { margin-left: auto; }
   .achievement-grid { grid-template-columns: 1fr; }
   .public-achievements { padding: 17px 14px; }
   .footer-inner { flex-wrap: wrap; }

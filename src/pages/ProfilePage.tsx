@@ -86,6 +86,8 @@ export function ProfilePage() {
     const rawProgram = String(formData.get("preferredProgram") ?? "");
     const visibility = String(formData.get("visibility") ?? "private");
     const publicLeaderboardOptIn = formData.get("publicLeaderboardOptIn") === "on";
+    const publicStatsOptIn = formData.get("publicStatsOptIn") === "on";
+    const publicTeamAffiliationsOptIn = formData.get("publicTeamAffiliationsOptIn") === "on";
 
     try {
       if (!displayName || displayName.length > 60) throw new Error("Display name must be between 1 and 60 characters.");
@@ -102,6 +104,8 @@ export function ProfilePage() {
         preferred_program: (rawProgram || null) as Program | null,
         profile_visibility: visibility as ProfileVisibility,
         public_leaderboard_opt_in: publicLeaderboardOptIn,
+        public_stats_opt_in: publicStatsOptIn,
+        public_team_affiliations_opt_in: publicTeamAffiliationsOptIn,
       });
       await refreshProfile();
       setMessageError(false);
@@ -268,7 +272,7 @@ export function ProfilePage() {
                 <label className="field"><span>About you <small>optional</small></span><textarea name="bio" rows={3} maxLength={240} defaultValue={profile.bio} placeholder="What are you building or learning?" /><small className="field-hint">Up to 240 characters.</small></label>
                 <div className="form-row">
                   <label className="field"><span>Preferred FIRST program</span><select name="preferredProgram" defaultValue={profile.preferred_program ?? ""}><option value="">Not set</option>{programs.map((program) => <option key={program} value={program}>{program}</option>)}</select></label>
-                  <label className="field"><span>Profile visibility</span><select name="visibility" defaultValue={profile.profile_visibility}><option value="private">Private — only you can view it</option><option value="public">Public — shareable by username</option></select></label>
+                  <label className="field"><span>Profile visibility</span><select name="visibility" defaultValue={profile.profile_visibility}><option value="private">Private — no public profile page</option><option value="public">Public — shareable by username</option></select></label>
                 </div>
                 <label className="game-setting-toggle profile-leaderboard-toggle">
                   <input
@@ -278,7 +282,29 @@ export function ProfilePage() {
                   />
                   <span>
                     Show my display name and statistics on public leaderboards
-                    <small>Off by default. When off, your name and results are excluded from global and quiz leaderboards, and earned badges stay off your public profile. Your picture appears only when your profile is public; team leaderboards remain visible to teammates.</small>
+                    <small>Off by default. When off, your name and results are excluded from global and quiz leaderboards, and earned badges stay off your public profile. This is separate from sharing profile statistics. Your picture appears only when your profile is public; team leaderboards remain visible to teammates.</small>
+                  </span>
+                </label>
+                <label className="game-setting-toggle profile-leaderboard-toggle">
+                  <input
+                    name="publicStatsOptIn"
+                    type="checkbox"
+                    defaultChecked={profile.public_stats_opt_in}
+                  />
+                  <span>
+                    Show quiz statistics and recent activity on my public profile
+                    <small>Only completed attempts for currently published public quizzes are included. Private and team-only quizzes are never shown.</small>
+                  </span>
+                </label>
+                <label className="game-setting-toggle profile-leaderboard-toggle">
+                  <input
+                    name="publicTeamAffiliationsOptIn"
+                    type="checkbox"
+                    defaultChecked={profile.public_team_affiliations_opt_in}
+                  />
+                  <span>
+                    Share my public team affiliations
+                    <small>Only teams marked public appear on your profile. Private team affiliations are never shown.</small>
                   </span>
                 </label>
                 <div className="form-actions">
