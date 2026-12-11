@@ -1,6 +1,6 @@
 # Robotics Quizzes
 
-A FIRST Robotics learning platform built with React, TypeScript, Vite, and Supabase. Phases 1–9 provide authentication and privacy-aware profiles, team spaces and role-based membership, quiz authoring and practice, and a personalized dashboard. Phase 10 adds live games, Phase 11 adds privacy-controlled leaderboards, Phase 12 adds verified achievements, Phase 13 adds quiz management, Phase 14 adds public profiles with configurable statistics and team-affiliation sharing, and Phase 15 adds account settings and safe account deletion.
+A FIRST Robotics learning platform built with React, TypeScript, Vite, and Supabase. Phases 1–9 provide authentication and privacy-aware profiles, team spaces and role-based membership, quiz authoring and practice, and a personalized dashboard. Phase 10 adds live games, Phase 11 adds privacy-controlled leaderboards, Phase 12 adds verified achievements, Phase 13 adds quiz management, Phase 14 adds public profiles with configurable statistics and team-affiliation sharing, Phase 15 adds account settings and safe account deletion, and Phase 16 audits database indexes, RLS coverage, and TypeScript schema types.
 
 ## Stack and theme
 
@@ -56,8 +56,21 @@ In the Supabase project, open **SQL Editor** and run these files in order:
 19. [`supabase/migrations/20261211120000_phase13_my_quizzes.sql`](./supabase/migrations/20261211120000_phase13_my_quizzes.sql) — adds protected quiz management RPCs for favorites, duplication, publishing, statistics, and deletion, preserving historical attempts and image access.
 20. [`supabase/migrations/20261211130000_phase14_user_profile.sql`](./supabase/migrations/20261211130000_phase14_user_profile.sql) — adds opt-in controls for public profile statistics and team affiliations, plus privacy-checked RPCs for public profiles, public quiz activity, and public team affiliations.
 21. [`supabase/migrations/20261211140000_phase15_settings.sql`](./supabase/migrations/20261211140000_phase15_settings.sql) — stores notification preferences and adds privacy-safe account anonymization, quiz succession, and deletion safeguards.
+22. [`supabase/migrations/20261212120000_phase16_database_architecture.sql`](./supabase/migrations/20261212120000_phase16_database_architecture.sql) — adds indexes for common foreign-key lookups and fails if RLS is disabled on any application table.
 
 If earlier migrations have already been applied, run only the migrations you have not applied yet. Do not skip Phase 2; Phase 3 and Phase 4 depend on its team tables and access helpers.
+
+### Database architecture
+
+The existing schema is kept as the single source of truth; Phase 16 does not create duplicate tables or copy production data into a second model. Its table names map to the requested concepts as follows:
+
+- Teams, memberships, invitations, quizzes, attempts, favorites, and ratings use `teams`, `team_members`, `team_invitations`, `quizzes`, `quiz_attempts`, `quiz_favorites`, and `quiz_ratings`.
+- Quiz questions use `quiz_questions`. Their ordered choices and correct-choice indexes are stored together as arrays; `quiz_attempt_questions` preserves immutable question snapshots for completed attempts.
+- Attempt responses use `quiz_attempt_answers`; live sessions use `live_games`, with join codes isolated in `live_game_secrets`, and participants/responses stored in `live_game_players` and `live_game_answers`.
+- Achievement catalog and user progress use `achievement_definitions` and `user_achievement_progress`.
+- Team privacy and quiz publication are represented by `visibility` and `status` rather than duplicate `privacy` and `published` columns. Membership and response tables use composite keys where they prevent duplicate relationships or submissions.
+
+All 22 application tables have RLS enabled. Some tables intentionally have no direct client policies or grants: protected `SECURITY DEFINER` RPCs perform validated writes and return privacy-filtered results. The Phase 16 migration checks RLS coverage and adds indexes for common lookups. The `Database` type in `src/types/database.ts` includes the application tables and their public foreign-key relationships; app-facing result types remain alongside it. When a linked Supabase project is available, compare it with `supabase gen types typescript --linked --schema public` before publishing schema changes.
 
 ### 2. Configure Supabase Auth URLs and providers
 
@@ -223,6 +236,13 @@ Correct answers are not readable through the normal quiz/question APIs or sent t
 6. Attempt account deletion while still owning a team; verify the request is refused and transfer ownership in the team’s settings. If the account owns quizzes, name an active successor; verify invalid or missing successors are rejected.
 7. Delete a test account after transferring its team ownership and quizzes. Confirm sign-in is removed, the avatar is deleted, public privacy options are disabled, invitations are disabled, and retained quiz/team/live-game records display only the anonymized “Deleted user” identity.
 8. Verify the Edge Function is the only client-facing path that uses the service-role key; do not expose that key in Cloudflare or Vite frontend variables.
+
+## Test Phase 16
+
+1. Apply the Phase 16 migration after Phase 15. Confirm it completes and fails safely if RLS has been disabled on any application table.
+2. Verify the new indexes exist for invitation creators, team-linked quizzes, assignment creators, game participants, and achievement lookups.
+3. Use separate accounts to confirm private quiz/team data and other players’ live responses remain inaccessible; verify the existing protected RPCs continue to support authorized actions.
+4. If the project is linked to Supabase CLI, compare the checked-in table and relationship types with `supabase gen types typescript --linked --schema public`.
 
 ## Test Phase 3
 

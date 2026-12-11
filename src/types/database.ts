@@ -31,6 +31,10 @@ export type Profile = {
   created_at: string;
 };
 
+export type ProfileTableRow = Profile & NotificationPreferences & {
+  account_deletion_successor_id: string | null;
+};
+
 export interface PublicProfile {
   username: string;
   display_name: string;
@@ -403,11 +407,130 @@ export type LiveGameSnapshotRow = {
   question_point_value: number | null;
 };
 
+export type LiveGame = {
+  id: string;
+  quiz_id: string;
+  status: LiveGameStatus;
+  current_question_position: number;
+  question_started_at: string | null;
+  question_deadline: string | null;
+  created_at: string;
+  expires_at: string;
+  finished_at: string | null;
+  updated_at: string;
+  timer_seconds: number;
+  auto_advance: boolean;
+  speed_bonus_enabled: boolean;
+  phase: LiveGamePhase;
+  results_deadline: string | null;
+};
+
+export type LiveGameSecret = {
+  game_id: string;
+  host_user_id: string;
+  join_code: string;
+};
+
+export type LiveGamePlayer = {
+  id: string;
+  game_id: string;
+  user_id: string;
+  display_name: string;
+  score: number;
+  current_streak: number;
+  joined_at: string;
+  removed_at: string | null;
+};
+
+export type LiveGameQuestion = {
+  id: string;
+  game_id: string;
+  position: number;
+  prompt: string;
+  options: string[];
+  correct_option_index: number;
+  question_type: "multiple_choice" | "true_false" | "multiple_select";
+  correct_option_indices: number[];
+  point_value: number;
+};
+
+export type LiveGameAnswer = {
+  game_id: string;
+  player_id: string;
+  question_id: string;
+  selected_option_index: number | null;
+  selected_option_indices: number[];
+  is_correct: boolean;
+  score_awarded: number;
+  answered_at: string;
+};
+
+export type QuizFavorite = {
+  user_id: string;
+  quiz_id: string;
+  created_at: string;
+};
+
+export type QuizRating = {
+  user_id: string;
+  quiz_id: string;
+  rating: number;
+  created_at: string;
+  updated_at: string;
+};
+
+export type TeamInvitationLookupLimit = {
+  user_id: string;
+  minute_started_at: string;
+  minute_attempts: number;
+  hour_started_at: string;
+  hour_attempts: number;
+};
+
+export type LiveGameJoinRateLimit = {
+  user_id: string;
+  window_started_at: string;
+  attempts: number;
+};
+
+export type AchievementDefinition = {
+  achievement_id: string;
+  title: string;
+  description: string;
+  target_progress: number;
+  sort_order: number;
+};
+
+export type UserAchievementProgressRow = {
+  user_id: string;
+  achievement_id: string;
+  progress: number;
+  earned_at: string | null;
+};
+
+export type QuizMediaReference = {
+  quiz_id: string;
+  image_path: string;
+};
+
+type Relationship<
+  ForeignKeyName extends string,
+  Columns extends string[],
+  ReferencedRelation extends string,
+  ReferencedColumns extends string[],
+> = {
+  foreignKeyName: ForeignKeyName;
+  columns: Columns;
+  isOneToOne: boolean;
+  referencedRelation: ReferencedRelation;
+  referencedColumns: ReferencedColumns;
+};
+
 export interface Database {
   public: {
     Tables: {
       profiles: {
-        Row: Profile;
+        Row: ProfileTableRow;
         Insert: {
           id: string;
           username?: string | null;
@@ -419,6 +542,10 @@ export interface Database {
           public_leaderboard_opt_in?: boolean;
           public_stats_opt_in?: boolean;
           public_team_affiliations_opt_in?: boolean;
+          notify_team_invitations?: boolean;
+          notify_quiz_activity?: boolean;
+          notify_achievements?: boolean;
+          account_deletion_successor_id?: string | null;
           created_at?: string;
         };
         Update: {
@@ -431,8 +558,14 @@ export interface Database {
           public_leaderboard_opt_in?: boolean;
           public_stats_opt_in?: boolean;
           public_team_affiliations_opt_in?: boolean;
+          notify_team_invitations?: boolean;
+          notify_quiz_activity?: boolean;
+          notify_achievements?: boolean;
+          account_deletion_successor_id?: string | null;
         };
-        Relationships: [];
+        Relationships: [
+          Relationship<"profiles_account_deletion_successor_id_fkey", ["account_deletion_successor_id"], "profiles", ["id"]>
+        ];
       };
       teams: {
         Row: Team;
@@ -458,7 +591,9 @@ export interface Database {
           owner_id?: string;
           updated_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          Relationship<"teams_owner_id_fkey", ["owner_id"], "profiles", ["id"]>
+        ];
       };
       team_members: {
         Row: TeamMember;
@@ -472,7 +607,10 @@ export interface Database {
           role?: TeamRole;
           joined_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          Relationship<"team_members_team_id_fkey", ["team_id"], "teams", ["id"]>,
+          Relationship<"team_members_user_id_fkey", ["user_id"], "profiles", ["id"]>
+        ];
       };
       team_invitations: {
         Row: TeamInvitation;
@@ -491,7 +629,10 @@ export interface Database {
           expires_at?: string | null;
           is_active?: boolean;
         };
-        Relationships: [];
+        Relationships: [
+          Relationship<"team_invitations_team_id_fkey", ["team_id"], "teams", ["id"]>,
+          Relationship<"team_invitations_created_by_fkey", ["created_by"], "profiles", ["id"]>
+        ];
       };
       quizzes: {
         Row: Quiz;
@@ -542,7 +683,10 @@ export interface Database {
           allow_team_editing?: boolean;
           updated_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          Relationship<"quizzes_created_by_fkey", ["created_by"], "profiles", ["id"]>,
+          Relationship<"quizzes_team_id_fkey", ["team_id"], "teams", ["id"]>
+        ];
       };
       quiz_questions: {
         Row: QuizQuestion;
@@ -573,7 +717,9 @@ export interface Database {
           time_limit_seconds?: number | null;
           explanation?: string;
         };
-        Relationships: [];
+        Relationships: [
+          Relationship<"quiz_questions_quiz_id_fkey", ["quiz_id"], "quizzes", ["id"]>
+        ];
       };
       team_quiz_assignments: {
         Row: TeamQuizAssignment;
@@ -589,7 +735,11 @@ export interface Database {
           due_at?: string | null;
           assigned_at?: string;
         };
-        Relationships: [];
+        Relationships: [
+          Relationship<"team_quiz_assignments_team_id_fkey", ["team_id"], "teams", ["id"]>,
+          Relationship<"team_quiz_assignments_quiz_id_fkey", ["quiz_id"], "quizzes", ["id"]>,
+          Relationship<"team_quiz_assignments_assigned_by_fkey", ["assigned_by"], "profiles", ["id"]>
+        ];
       };
       quiz_attempts: {
         Row: {
@@ -601,6 +751,7 @@ export interface Database {
           score: number | null;
           correct_count: number | null;
           total_questions: number;
+          current_question_position: number;
           quiz_title_snapshot: string;
           show_explanations: boolean;
           show_correct_answers: boolean;
@@ -617,13 +768,18 @@ export interface Database {
           show_explanations?: boolean;
           show_correct_answers?: boolean;
           total_questions: number;
+          current_question_position?: number;
         };
         Update: {
           finished_at?: string | null;
           score?: number | null;
           correct_count?: number | null;
+          current_question_position?: number;
         };
-        Relationships: [];
+        Relationships: [
+          Relationship<"quiz_attempts_quiz_id_fkey", ["quiz_id"], "quizzes", ["id"]>,
+          Relationship<"quiz_attempts_user_id_fkey", ["user_id"], "profiles", ["id"]>
+        ];
       };
       quiz_attempt_answers: {
         Row: {
@@ -641,7 +797,9 @@ export interface Database {
           is_correct: boolean;
         };
         Update: Record<string, never>;
-        Relationships: [];
+        Relationships: [
+          Relationship<"quiz_attempt_answers_attempt_id_fkey", ["attempt_id"], "quiz_attempts", ["id"]>
+        ];
       };
       quiz_attempt_questions: {
         Row: {
@@ -671,24 +829,236 @@ export interface Database {
           time_limit_seconds?: number | null;
         };
         Update: Record<string, never>;
-        Relationships: [];
+        Relationships: [
+          Relationship<"quiz_attempt_questions_attempt_id_fkey", ["attempt_id"], "quiz_attempts", ["id"]>
+        ];
       };
       live_games: {
-        Row: {
-          id: string;
+        Row: LiveGame;
+        Insert: {
+          id?: string;
           quiz_id: string;
-          status: LiveGameStatus;
-          current_question_position: number;
-          question_started_at: string | null;
-          question_deadline: string | null;
-          created_at: string;
-          expires_at: string;
-          finished_at: string | null;
-          updated_at: string;
+          status?: LiveGameStatus;
+          current_question_position?: number;
+          question_started_at?: string | null;
+          question_deadline?: string | null;
+          created_at?: string;
+          expires_at?: string;
+          finished_at?: string | null;
+          updated_at?: string;
+          timer_seconds?: number;
+          auto_advance?: boolean;
+          speed_bonus_enabled?: boolean;
+          phase?: LiveGamePhase;
+          results_deadline?: string | null;
         };
-        Insert: Record<string, never>;
+        Update: {
+          status?: LiveGameStatus;
+          current_question_position?: number;
+          question_started_at?: string | null;
+          question_deadline?: string | null;
+          expires_at?: string;
+          finished_at?: string | null;
+          updated_at?: string;
+          timer_seconds?: number;
+          auto_advance?: boolean;
+          speed_bonus_enabled?: boolean;
+          phase?: LiveGamePhase;
+          results_deadline?: string | null;
+        };
+        Relationships: [
+          Relationship<"live_games_quiz_id_fkey", ["quiz_id"], "quizzes", ["id"]>
+        ];
+      };
+      live_game_secrets: {
+        Row: LiveGameSecret;
+        Insert: {
+          game_id: string;
+          host_user_id: string;
+          join_code: string;
+        };
+        Update: {
+          join_code?: string;
+        };
+        Relationships: [
+          Relationship<"live_game_secrets_game_id_fkey", ["game_id"], "live_games", ["id"]>,
+          Relationship<"live_game_secrets_host_user_id_fkey", ["host_user_id"], "profiles", ["id"]>
+        ];
+      };
+      live_game_players: {
+        Row: LiveGamePlayer;
+        Insert: {
+          id?: string;
+          game_id: string;
+          user_id: string;
+          display_name: string;
+          score?: number;
+          current_streak?: number;
+          joined_at?: string;
+          removed_at?: string | null;
+        };
+        Update: {
+          display_name?: string;
+          score?: number;
+          current_streak?: number;
+          removed_at?: string | null;
+        };
+        Relationships: [
+          Relationship<"live_game_players_game_id_fkey", ["game_id"], "live_games", ["id"]>,
+          Relationship<"live_game_players_user_id_fkey", ["user_id"], "profiles", ["id"]>
+        ];
+      };
+      live_game_questions: {
+        Row: LiveGameQuestion;
+        Insert: {
+          id?: string;
+          game_id: string;
+          position: number;
+          prompt: string;
+          options: string[];
+          correct_option_index: number;
+          question_type?: LiveGameQuestion["question_type"];
+          correct_option_indices?: number[];
+          point_value?: number;
+        };
+        Update: {
+          position?: number;
+          prompt?: string;
+          options?: string[];
+          correct_option_index?: number;
+          question_type?: LiveGameQuestion["question_type"];
+          correct_option_indices?: number[];
+          point_value?: number;
+        };
+        Relationships: [
+          Relationship<"live_game_questions_game_id_fkey", ["game_id"], "live_games", ["id"]>
+        ];
+      };
+      live_game_answers: {
+        Row: LiveGameAnswer;
+        Insert: {
+          game_id: string;
+          player_id: string;
+          question_id: string;
+          selected_option_index?: number | null;
+          selected_option_indices: number[];
+          is_correct: boolean;
+          score_awarded: number;
+          answered_at?: string;
+        };
         Update: Record<string, never>;
+        Relationships: [
+          Relationship<"live_game_answers_player_id_game_id_fkey", ["player_id", "game_id"], "live_game_players", ["id", "game_id"]>,
+          Relationship<"live_game_answers_question_id_game_id_fkey", ["question_id", "game_id"], "live_game_questions", ["id", "game_id"]>
+        ];
+      };
+      quiz_favorites: {
+        Row: QuizFavorite;
+        Insert: {
+          user_id: string;
+          quiz_id: string;
+          created_at?: string;
+        };
+        Update: Record<string, never>;
+        Relationships: [
+          Relationship<"quiz_favorites_user_id_fkey", ["user_id"], "profiles", ["id"]>,
+          Relationship<"quiz_favorites_quiz_id_fkey", ["quiz_id"], "quizzes", ["id"]>
+        ];
+      };
+      quiz_ratings: {
+        Row: QuizRating;
+        Insert: {
+          user_id: string;
+          quiz_id: string;
+          rating: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          rating?: number;
+          updated_at?: string;
+        };
+        Relationships: [
+          Relationship<"quiz_ratings_user_id_fkey", ["user_id"], "profiles", ["id"]>,
+          Relationship<"quiz_ratings_quiz_id_fkey", ["quiz_id"], "quizzes", ["id"]>
+        ];
+      };
+      team_invitation_lookup_limits: {
+        Row: TeamInvitationLookupLimit;
+        Insert: {
+          user_id: string;
+          minute_started_at: string;
+          minute_attempts: number;
+          hour_started_at: string;
+          hour_attempts: number;
+        };
+        Update: {
+          minute_started_at?: string;
+          minute_attempts?: number;
+          hour_started_at?: string;
+          hour_attempts?: number;
+        };
+        Relationships: [
+          Relationship<"team_invitation_lookup_limits_user_id_fkey", ["user_id"], "profiles", ["id"]>
+        ];
+      };
+      live_game_join_rate_limits: {
+        Row: LiveGameJoinRateLimit;
+        Insert: {
+          user_id: string;
+          window_started_at: string;
+          attempts: number;
+        };
+        Update: {
+          window_started_at?: string;
+          attempts?: number;
+        };
         Relationships: [];
+      };
+      achievement_definitions: {
+        Row: AchievementDefinition;
+        Insert: {
+          achievement_id: string;
+          title: string;
+          description: string;
+          target_progress: number;
+          sort_order: number;
+        };
+        Update: {
+          title?: string;
+          description?: string;
+          target_progress?: number;
+          sort_order?: number;
+        };
+        Relationships: [];
+      };
+      user_achievement_progress: {
+        Row: UserAchievementProgressRow;
+        Insert: {
+          user_id: string;
+          achievement_id: string;
+          progress?: number;
+          earned_at?: string | null;
+        };
+        Update: {
+          progress?: number;
+          earned_at?: string | null;
+        };
+        Relationships: [
+          Relationship<"user_achievement_progress_user_id_fkey", ["user_id"], "profiles", ["id"]>,
+          Relationship<"user_achievement_progress_achievement_id_fkey", ["achievement_id"], "achievement_definitions", ["achievement_id"]>
+        ];
+      };
+      quiz_media_references: {
+        Row: QuizMediaReference;
+        Insert: {
+          quiz_id: string;
+          image_path: string;
+        };
+        Update: Record<string, never>;
+        Relationships: [
+          Relationship<"quiz_media_references_quiz_id_fkey", ["quiz_id"], "quizzes", ["id"]>
+        ];
       };
     };
     Views: Record<string, never>;
