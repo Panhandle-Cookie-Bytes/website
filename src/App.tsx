@@ -19,6 +19,7 @@ import { GameCenterPage } from "./pages/GameCenterPage";
 import { GameJoinPage } from "./pages/GameJoinPage";
 import { LiveGamePage } from "./pages/LiveGamePage";
 import { LeaderboardPage } from "./pages/LeaderboardPage";
+import { PlatformAdminPage } from "./pages/PlatformAdminPage";
 
 function NotFoundPage() {
   return (
@@ -39,6 +40,14 @@ function AppRoutes() {
         <Route path="about" element={<AboutPage />} />
         <Route path="explore" element={<QuizExplorerPage />} />
         <Route path="leaderboards" element={<LeaderboardPage />} />
+        <Route
+          path="admin"
+          element={(
+            <RouteGuard>
+              <PlatformAdminPage />
+            </RouteGuard>
+          )}
+        />
         <Route path="sign-in" element={<AuthPage mode="sign-in" />} />
         <Route path="sign-up" element={<AuthPage mode="sign-up" />} />
         <Route path="forgot-password" element={<ForgotPasswordPage />} />

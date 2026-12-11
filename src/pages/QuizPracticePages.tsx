@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Clock3, Gamepad2, Heart, Star, Trophy, Users } from "lucide-react";
+import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Clock3, Flag, Gamepad2, Heart, Star, Trophy, Users } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import {
   advanceQuizAttempt,
@@ -13,6 +13,7 @@ import {
   submitQuizAnswer,
 } from "../services/quizService";
 import { createLiveGame } from "../services/liveGameService";
+import { reportPublicQuiz } from "../services/moderationService";
 import {
   getPublicQuizDetail,
   getPublicQuizQuestionPreview,
@@ -26,6 +27,7 @@ import type {
   QuizAttemptSummary,
   QuizDetailData,
   QuizQuestionPreview,
+  QuizReportReason,
 } from "../types/database";
 
 function getErrorMessage(error: unknown, fallback: string): string {
@@ -48,6 +50,12 @@ export function QuizDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportBusy, setReportBusy] = useState(false);
+  const [reportReason, setReportReason] = useState<QuizReportReason>("inappropriate_content");
+  const [reportDetails, setReportDetails] = useState("");
+  const [reportError, setReportError] = useState<string | null>(null);
+  const [reportFeedback, setReportFeedback] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -138,6 +146,23 @@ export function QuizDetailPage() {
       setError(getErrorMessage(ratingError, "Could not save your rating."));
     } finally {
       setActionBusy(false);
+    }
+  }
+
+  async function handleReport(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setReportError(null);
+    setReportFeedback(null);
+    setReportBusy(true);
+    try {
+      await reportPublicQuiz(quizId, reportReason, reportDetails);
+      setReportOpen(false);
+      setReportDetails("");
+      setReportFeedback("Thanks. Your report was sent to the moderation team.");
+    } catch (reportError) {
+      setReportError(getErrorMessage(reportError, "Your report could not be submitted."));
+    } finally {
+      setReportBusy(false);
     }
   }
 
@@ -232,7 +257,7 @@ export function QuizDetailPage() {
             </button>
           )}
           {quiz.status === "published" && quiz.visibility === "public" && (
-            <Link className="button button-secondary" to={`/leaderboards?scope=quiz&quiz=${encodeURIComponent(quiz.id)}`}>
+            <Link className="button button-secondary" to={`/leaderboards?scope=quiz&quiz=${encodeURIComponent(quiz.quiz_id)}`}>
               <Trophy size={16} aria-hidden="true" /> Quiz leaderboard
             </Link>
           )}
@@ -266,7 +291,65 @@ export function QuizDetailPage() {
           {quiz.is_editor && (
             <Link className="button button-secondary" to={`/quizzes/${quiz.quiz_id}/edit`}>Edit quiz</Link>
           )}
+          {quiz.visibility === "public" && quiz.status === "published" && !quiz.is_creator && (
+            user && !user.is_anonymous ? (
+              <button
+                className="button button-secondary"
+                type="button"
+                onClick={() => {
+                  setReportOpen((open) => !open);
+                  setReportError(null);
+                  setReportFeedback(null);
+                }}
+              >
+                <Flag size={15} aria-hidden="true" /> Report quiz
+              </button>
+            ) : (
+              <Link className="button button-secondary" to={`/sign-in?next=${encodeURIComponent(`/quizzes/${quizId}`)}`}>
+                <Flag size={15} aria-hidden="true" /> Sign in to report
+              </Link>
+            )
+          )}
         </div>
+        {reportFeedback && <p className="notice notice-success" role="status">{reportFeedback}</p>}
+        {reportOpen && (
+          <form className="quiz-report-form" onSubmit={(event) => void handleReport(event)}>
+            <div>
+              <span className="eyebrow">Help keep quizzes safe and accurate</span>
+              <h2>Report this quiz</h2>
+              <p>Reports are private to the moderation team. Please do not include sensitive personal information.</p>
+            </div>
+            <label className="field">
+              <span>Reason</span>
+              <select value={reportReason} onChange={(event) => setReportReason(event.currentTarget.value as QuizReportReason)}>
+                <option value="inappropriate_content">Inappropriate content</option>
+                <option value="incorrect_answers">Incorrect answers</option>
+                <option value="copyright_concern">Copyright concern</option>
+                <option value="spam">Spam</option>
+                <option value="other">Other</option>
+              </select>
+            </label>
+            <label className="field">
+              <span>Details (optional)</span>
+              <textarea
+                maxLength={1200}
+                rows={4}
+                value={reportDetails}
+                onChange={(event) => setReportDetails(event.currentTarget.value)}
+                placeholder="Add the question number or details that will help moderators review this report."
+              />
+            </label>
+            {reportError && <p className="notice notice-error" role="alert">{reportError}</p>}
+            <div className="quiz-detail-actions">
+              <button className="button button-primary" type="submit" disabled={reportBusy}>
+                <Flag size={15} aria-hidden="true" /> {reportBusy ? "Sending report…" : "Submit report"}
+              </button>
+              <button className="button button-secondary" type="button" disabled={reportBusy} onClick={() => setReportOpen(false)}>
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
         {preview.length > 0 && (
           <section className="quiz-question-preview">
             <div className="quiz-section-heading">

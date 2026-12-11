@@ -15,6 +15,9 @@ import type { Profile } from "../types/database";
 interface AuthContextValue {
   user: User | null;
   profile: Profile | null;
+  isPlatformAdmin: boolean;
+  platformAdminLoading: boolean;
+  platformAdminError: string | null;
   loading: boolean;
   profileLoading: boolean;
   profileError: string | null;
@@ -27,6 +30,9 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
+  const [isPlatformAdmin, setIsPlatformAdmin] = useState(false);
+  const [platformAdminLoading, setPlatformAdminLoading] = useState(false);
+  const [platformAdminError, setPlatformAdminError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
   const [profileError, setProfileError] = useState<string | null>(null);
@@ -63,6 +69,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user) {
       setProfile(null);
+      setIsPlatformAdmin(false);
+      setPlatformAdminError(null);
+      setPlatformAdminLoading(false);
       setProfileError(null);
       setProfileLoading(false);
       return;
@@ -85,6 +94,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       active = false;
     };
   }, [user?.id]);
+
+  useEffect(() => {
+    if (!user || user.is_anonymous || !supabase) {
+      setIsPlatformAdmin(false);
+      setPlatformAdminError(null);
+      setPlatformAdminLoading(false);
+      return;
+    }
+
+    let active = true;
+    setPlatformAdminLoading(true);
+    setPlatformAdminError(null);
+    void Promise.resolve(supabase.rpc("is_platform_admin")).then(({ data, error }) => {
+      if (!active) return;
+      if (error) {
+        setIsPlatformAdmin(false);
+        setPlatformAdminError(error.message);
+        return;
+      }
+      setIsPlatformAdmin(data === true);
+    }).catch((error: unknown) => {
+      if (!active) return;
+      setIsPlatformAdmin(false);
+      setPlatformAdminError(error instanceof Error ? error.message : "Could not verify platform administrator access.");
+    }).finally(() => {
+      if (active) setPlatformAdminLoading(false);
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.id, user?.is_anonymous]);
 
   const refreshProfile = useCallback(async () => {
     if (!user) return;
@@ -110,12 +150,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const value = useMemo(() => ({
     user,
     profile,
+    isPlatformAdmin,
+    platformAdminLoading,
+    platformAdminError,
     loading,
     profileLoading,
     profileError,
     refreshProfile,
     signOut,
-  }), [user, profile, loading, profileLoading, profileError, refreshProfile, signOut]);
+  }), [
+    user,
+    profile,
+    isPlatformAdmin,
+    platformAdminLoading,
+    platformAdminError,
+    loading,
+    profileLoading,
+    profileError,
+    refreshProfile,
+    signOut,
+  ]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

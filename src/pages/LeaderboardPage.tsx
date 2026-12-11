@@ -74,7 +74,7 @@ export function LeaderboardPage() {
   const [teamMetric, setTeamMetric] = useState<TeamCompetitionMetric>("average_score");
   const [teamMemberMetric, setTeamMemberMetric] = useState<TeamMemberLeaderboardMetric>("highest_scores");
   const [quizId, setQuizId] = useState(searchParams.get("quiz") ?? "");
-  const [publicQuizzes, setPublicQuizzes] = useState<{ id: string; title: string; program: string }[]>([]);
+  const [publicQuizzes, setPublicQuizzes] = useState<{ quiz_id: string; title: string; program: string }[]>([]);
   const [myTeams, setMyTeams] = useState<MyTeam[]>([]);
   const [teamId, setTeamId] = useState(initialTeamId);
   const [metadataLoading, setMetadataLoading] = useState(true);
@@ -94,9 +94,9 @@ export function LeaderboardPage() {
     const tasks = [
       listPublicQuizzes(publicQuizFilters).then((quizzes) => {
         if (!active) return;
-        const available = quizzes.map(({ id, title, program }) => ({ id, title, program }));
+        const available = quizzes.map(({ quiz_id, title, program }) => ({ quiz_id, title, program }));
         setPublicQuizzes(available);
-        setQuizId((current) => current || available[0]?.id || "");
+        setQuizId((current) => current || available[0]?.quiz_id || "");
       }).catch((loadError: unknown) => {
         if (active) setQuizMetadataError(loadError instanceof Error ? loadError.message : "Public quizzes could not be loaded.");
       }),
@@ -210,7 +210,7 @@ export function LeaderboardPage() {
     }));
   }, [globalMetric, rows, scope, teamMemberMetric, teamMetric, teamMode]);
 
-  const selectedQuiz = publicQuizzes.find((quiz) => quiz.id === quizId);
+  const selectedQuiz = publicQuizzes.find((quiz) => quiz.quiz_id === quizId);
 
   return (
     <section className="account-page leaderboard-page">
@@ -289,7 +289,7 @@ export function LeaderboardPage() {
               <span>Public quiz</span>
               <select className="form-control" value={quizId} onChange={(event) => setQuizId(event.target.value)} disabled={metadataLoading || publicQuizzes.length === 0}>
                 {publicQuizzes.length === 0 && <option value="">No public quizzes available</option>}
-                {publicQuizzes.map((quiz) => <option key={quiz.id} value={quiz.id}>{quiz.title} · {quiz.program}</option>)}
+                {publicQuizzes.map((quiz) => <option key={quiz.quiz_id} value={quiz.quiz_id}>{quiz.title} · {quiz.program}</option>)}
               </select>
             </label>
           )}
@@ -369,7 +369,7 @@ export function LeaderboardPage() {
         </ol>
       )}
       {scope === "quiz" && selectedQuiz && (
-        <Link className="text-link leaderboard-quiz-link" to={`/quizzes/${selectedQuiz.id}`}>Open {selectedQuiz.title} <BookOpenCheck size={15} aria-hidden="true" /></Link>
+        <Link className="text-link leaderboard-quiz-link" to={`/quizzes/${selectedQuiz.quiz_id}`}>Open {selectedQuiz.title} <BookOpenCheck size={15} aria-hidden="true" /></Link>
       )}
     </section>
   );

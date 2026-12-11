@@ -11,11 +11,11 @@ export type ProfileVisibility = "private" | "public";
 export type TeamVisibility = "private" | "public";
 export type TeamRole = "owner" | "coach" | "student";
 
-export interface NotificationPreferences {
+export type NotificationPreferences = {
   notify_team_invitations: boolean;
   notify_quiz_activity: boolean;
   notify_achievements: boolean;
-}
+};
 
 export type Profile = {
   id: string;
@@ -192,6 +192,120 @@ export type Quiz = {
   allow_team_editing: boolean;
   created_at: string;
   updated_at: string;
+};
+
+export type QuizModerationStatus = "active" | "removed";
+export type QuizTableRow = Quiz & {
+  moderation_status: QuizModerationStatus;
+  moderation_removed_at: string | null;
+  moderation_removed_by: string | null;
+};
+
+export type QuizReportReason =
+  | "inappropriate_content"
+  | "incorrect_answers"
+  | "copyright_concern"
+  | "spam"
+  | "other";
+export type QuizReportStatus = "open" | "reviewing" | "resolved" | "dismissed";
+
+export interface PlatformAdminStats {
+  registered_users: number;
+  suspended_accounts: number;
+  team_count: number;
+  public_quiz_count: number;
+  open_report_count: number;
+  completed_attempt_count: number;
+  live_game_count: number;
+}
+
+export interface PlatformAdminUser {
+  user_id: string;
+  email: string | null;
+  username: string | null;
+  display_name: string | null;
+  created_at: string;
+  last_sign_in_at: string | null;
+  banned_until: string | null;
+}
+
+export interface PlatformAdminTeam {
+  team_id: string;
+  name: string;
+  team_number: string;
+  program: Program;
+  visibility: TeamVisibility;
+  owner_display_name: string;
+  member_count: number;
+  quiz_count: number;
+  created_at: string;
+}
+
+export interface PlatformAdminQuiz {
+  quiz_id: string;
+  title: string;
+  status: QuizStatus;
+  moderation_status: QuizModerationStatus;
+  creator_display_name: string;
+  creator_username: string | null;
+  created_at: string;
+  attempt_count: number;
+  open_report_count: number;
+}
+
+export interface PlatformAdminQuizReport {
+  report_id: string;
+  quiz_id: string | null;
+  quiz_title: string;
+  reason: QuizReportReason;
+  details: string;
+  status: QuizReportStatus;
+  reporter_display_name: string;
+  created_at: string;
+  resolution_note: string;
+}
+
+export type QuizReport = {
+  id: string;
+  quiz_id: string | null;
+  quiz_title_snapshot: string;
+  reported_by: string | null;
+  reason: QuizReportReason;
+  details: string;
+  status: QuizReportStatus;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  resolution_note: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type QuizReportRateLimit = {
+  user_id: string;
+  window_started_at: string;
+  reports_count: number;
+};
+
+export type QuizModerationAction = {
+  id: string;
+  quiz_id: string | null;
+  quiz_title_snapshot: string;
+  moderator_id: string;
+  action: "removed" | "restored";
+  reason: string;
+  created_at: string;
+};
+
+export type AccountModerationAction = {
+  id: string;
+  moderator_id: string;
+  target_user_id: string | null;
+  action: "suspend" | "reinstate";
+  reason: string;
+  outcome: "pending" | "succeeded" | "failed";
+  failure_summary: string;
+  created_at: string;
+  completed_at: string | null;
 };
 
 export type QuizDifficulty = "Beginner" | "Intermediate" | "Advanced" | "Expert";
@@ -635,7 +749,7 @@ export interface Database {
         ];
       };
       quizzes: {
-        Row: Quiz;
+        Row: QuizTableRow;
         Insert: {
           id?: string;
           created_by: string;
@@ -658,6 +772,9 @@ export interface Database {
           show_correct_answers?: boolean;
           allow_public_duplication?: boolean;
           allow_team_editing?: boolean;
+          moderation_status?: QuizModerationStatus;
+          moderation_removed_at?: string | null;
+          moderation_removed_by?: string | null;
           created_at?: string;
           updated_at?: string;
         };
@@ -681,11 +798,15 @@ export interface Database {
           show_correct_answers?: boolean;
           allow_public_duplication?: boolean;
           allow_team_editing?: boolean;
+          moderation_status?: QuizModerationStatus;
+          moderation_removed_at?: string | null;
+          moderation_removed_by?: string | null;
           updated_at?: string;
         };
         Relationships: [
           Relationship<"quizzes_created_by_fkey", ["created_by"], "profiles", ["id"]>,
-          Relationship<"quizzes_team_id_fkey", ["team_id"], "teams", ["id"]>
+          Relationship<"quizzes_team_id_fkey", ["team_id"], "teams", ["id"]>,
+          Relationship<"quizzes_moderation_removed_by_fkey", ["moderation_removed_by"], "profiles", ["id"]>
         ];
       };
       quiz_questions: {
@@ -1060,8 +1181,110 @@ export interface Database {
           Relationship<"quiz_media_references_quiz_id_fkey", ["quiz_id"], "quizzes", ["id"]>
         ];
       };
+      platform_administrators: {
+        Row: {
+          user_id: string;
+          granted_by: string | null;
+          granted_at: string;
+          grant_reason: string;
+        };
+        Insert: {
+          user_id: string;
+          granted_by?: string | null;
+          granted_at?: string;
+          grant_reason: string;
+        };
+        Update: {
+          granted_by?: string | null;
+          grant_reason?: string;
+        };
+        Relationships: [
+          Relationship<"platform_administrators_user_id_fkey", ["user_id"], "profiles", ["id"]>,
+          Relationship<"platform_administrators_granted_by_fkey", ["granted_by"], "profiles", ["id"]>
+        ];
+      };
+      quiz_reports: {
+        Row: QuizReport;
+        Insert: {
+          id?: string;
+          quiz_id?: string | null;
+          quiz_title_snapshot: string;
+          reported_by?: string | null;
+          reason: QuizReportReason;
+          details?: string;
+          status?: QuizReportStatus;
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
+          resolution_note?: string;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: {
+          status?: QuizReportStatus;
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
+          resolution_note?: string;
+          updated_at?: string;
+        };
+        Relationships: [
+          Relationship<"quiz_reports_quiz_id_fkey", ["quiz_id"], "quizzes", ["id"]>,
+          Relationship<"quiz_reports_reported_by_fkey", ["reported_by"], "profiles", ["id"]>,
+          Relationship<"quiz_reports_reviewed_by_fkey", ["reviewed_by"], "profiles", ["id"]>
+        ];
+      };
+      quiz_report_rate_limits: {
+        Row: QuizReportRateLimit;
+        Insert: QuizReportRateLimit;
+        Update: {
+          window_started_at?: string;
+          reports_count?: number;
+        };
+        Relationships: [
+          Relationship<"quiz_report_rate_limits_user_id_fkey", ["user_id"], "profiles", ["id"]>
+        ];
+      };
+      quiz_moderation_actions: {
+        Row: QuizModerationAction;
+        Insert: {
+          id?: string;
+          quiz_id?: string | null;
+          quiz_title_snapshot: string;
+          moderator_id: string;
+          action: "removed" | "restored";
+          reason: string;
+          created_at?: string;
+        };
+        Update: Record<string, never>;
+        Relationships: [
+          Relationship<"quiz_moderation_actions_quiz_id_fkey", ["quiz_id"], "quizzes", ["id"]>,
+          Relationship<"quiz_moderation_actions_moderator_id_fkey", ["moderator_id"], "profiles", ["id"]>
+        ];
+      };
+      account_moderation_actions: {
+        Row: AccountModerationAction;
+        Insert: {
+          id?: string;
+          moderator_id: string;
+          target_user_id?: string | null;
+          action: "suspend" | "reinstate";
+          reason: string;
+          outcome?: "pending" | "succeeded" | "failed";
+          failure_summary?: string;
+          created_at?: string;
+          completed_at?: string | null;
+        };
+        Update: {
+          outcome?: "pending" | "succeeded" | "failed";
+          failure_summary?: string;
+          completed_at?: string | null;
+        };
+        Relationships: [
+          Relationship<"account_moderation_actions_moderator_id_fkey", ["moderator_id"], "profiles", ["id"]>,
+          Relationship<"account_moderation_actions_target_user_id_fkey", ["target_user_id"], "profiles", ["id"]>
+        ];
+      };
     };
-    Views: Record<string, never>;
+    Views: { [_ in never]: never };
     Functions: {
       create_team: {
         Args: {
@@ -1495,12 +1718,80 @@ export interface Database {
         Args: { _username: string; _limit?: number };
         Returns: PublicProfileActivity[];
       };
+      is_platform_admin: {
+        Args: Record<string, never>;
+        Returns: boolean;
+      };
+      platform_admin_is_target_admin: {
+        Args: { _user_id: string };
+        Returns: boolean;
+      };
+      report_public_quiz: {
+        Args: {
+          _quiz_id: string;
+          _reason: QuizReportReason;
+          _details?: string;
+        };
+        Returns: string;
+      };
+      platform_admin_stats: {
+        Args: Record<string, never>;
+        Returns: PlatformAdminStats[];
+      };
+      platform_admin_users: {
+        Args: {
+          _search?: string | null;
+          _limit?: number;
+          _offset?: number;
+        };
+        Returns: PlatformAdminUser[];
+      };
+      platform_admin_teams: {
+        Args: {
+          _search?: string | null;
+          _limit?: number;
+          _offset?: number;
+        };
+        Returns: PlatformAdminTeam[];
+      };
+      platform_admin_public_quizzes: {
+        Args: {
+          _search?: string | null;
+          _limit?: number;
+          _offset?: number;
+        };
+        Returns: PlatformAdminQuiz[];
+      };
+      platform_admin_reports: {
+        Args: {
+          _status?: "all" | QuizReportStatus;
+          _limit?: number;
+          _offset?: number;
+        };
+        Returns: PlatformAdminQuizReport[];
+      };
+      platform_admin_review_quiz_report: {
+        Args: {
+          _report_id: string;
+          _status: QuizReportStatus;
+          _resolution_note?: string;
+        };
+        Returns: undefined;
+      };
+      platform_admin_remove_public_quiz: {
+        Args: { _quiz_id: string; _reason: string };
+        Returns: undefined;
+      };
+      platform_admin_restore_quiz: {
+        Args: { _quiz_id: string };
+        Returns: undefined;
+      };
       set_team_logo: {
         Args: { _team_id: string; _logo_path: string | null };
         Returns: undefined;
       };
     };
-    Enums: Record<string, never>;
-    CompositeTypes: Record<string, never>;
+    Enums: { [_ in never]: never };
+    CompositeTypes: { [_ in never]: never };
   };
 }

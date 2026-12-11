@@ -1,6 +1,6 @@
 # Robotics Quizzes
 
-A FIRST Robotics learning platform built with React, TypeScript, Vite, and Supabase. Phases 1–9 provide authentication and privacy-aware profiles, team spaces and role-based membership, quiz authoring and practice, and a personalized dashboard. Phase 10 adds live games, Phase 11 adds privacy-controlled leaderboards, Phase 12 adds verified achievements, Phase 13 adds quiz management, Phase 14 adds public profiles with configurable statistics and team-affiliation sharing, Phase 15 adds account settings and safe account deletion, and Phase 16 audits database indexes, RLS coverage, and TypeScript schema types.
+A FIRST Robotics learning platform built with React, TypeScript, Vite, and Supabase. Phases 1–9 provide authentication and privacy-aware profiles, team spaces and role-based membership, quiz authoring and practice, and a personalized dashboard. Phase 10 adds live games, Phase 11 adds privacy-controlled leaderboards, Phase 12 adds verified achievements, Phase 13 adds quiz management, Phase 14 adds public profiles with configurable statistics and team-affiliation sharing, Phase 15 adds account settings and safe account deletion, Phase 16 audits database indexes and RLS coverage, and Phase 17 adds platform administration, quiz reporting, and moderation.
 
 ## Stack and theme
 
@@ -57,6 +57,7 @@ In the Supabase project, open **SQL Editor** and run these files in order:
 20. [`supabase/migrations/20261211130000_phase14_user_profile.sql`](./supabase/migrations/20261211130000_phase14_user_profile.sql) — adds opt-in controls for public profile statistics and team affiliations, plus privacy-checked RPCs for public profiles, public quiz activity, and public team affiliations.
 21. [`supabase/migrations/20261211140000_phase15_settings.sql`](./supabase/migrations/20261211140000_phase15_settings.sql) — stores notification preferences and adds privacy-safe account anonymization, quiz succession, and deletion safeguards.
 22. [`supabase/migrations/20261212120000_phase16_database_architecture.sql`](./supabase/migrations/20261212120000_phase16_database_architecture.sql) — adds indexes for common foreign-key lookups and fails if RLS is disabled on any application table.
+23. [`supabase/migrations/20261213120000_phase17_admin_moderation.sql`](./supabase/migrations/20261213120000_phase17_admin_moderation.sql) — adds a separate platform-administrator registry, private quiz reports, audit tables, protected moderation functions, and safeguards against republishing removed quizzes.
 
 If earlier migrations have already been applied, run only the migrations you have not applied yet. Do not skip Phase 2; Phase 3 and Phase 4 depend on its team tables and access helpers.
 
@@ -70,7 +71,20 @@ The existing schema is kept as the single source of truth; Phase 16 does not cre
 - Achievement catalog and user progress use `achievement_definitions` and `user_achievement_progress`.
 - Team privacy and quiz publication are represented by `visibility` and `status` rather than duplicate `privacy` and `published` columns. Membership and response tables use composite keys where they prevent duplicate relationships or submissions.
 
-All 22 application tables have RLS enabled. Some tables intentionally have no direct client policies or grants: protected `SECURITY DEFINER` RPCs perform validated writes and return privacy-filtered results. The Phase 16 migration checks RLS coverage and adds indexes for common lookups. The `Database` type in `src/types/database.ts` includes the application tables and their public foreign-key relationships; app-facing result types remain alongside it. When a linked Supabase project is available, compare it with `supabase gen types typescript --linked --schema public` before publishing schema changes.
+Phase 16 verified RLS on the 22 application tables that existed at that point and added indexes for common lookups. Phase 17 adds five platform-administration, report, and audit tables; RLS is enabled on all five, with protected `SECURITY DEFINER` RPCs performing validated access and writes. The `Database` type in `src/types/database.ts` includes the application tables and their public foreign-key relationships; app-facing result types remain alongside it. When a linked Supabase project is available, compare it with `supabase gen types typescript --linked --schema public` before publishing schema changes.
+
+Platform-administrator access is stored separately from profiles and team roles. After applying Phase 17, a project owner must grant the first administrator directly in the Supabase SQL Editor:
+
+```sql
+insert into public.platform_administrators (user_id, granted_by, grant_reason)
+values (
+  '<administrator-profile-uuid>'::uuid,
+  '<grantor-profile-uuid>'::uuid,
+  'Initial platform administrator designation'
+);
+```
+
+Both UUIDs must belong to existing profiles. Authenticated users have no table write privileges, so they cannot grant this role to themselves. Remove access through the SQL Editor by deleting that administrator's registry row. Deploy account suspension separately with `supabase functions deploy moderate-account`; the function uses Supabase's server-side service-role secret and writes an audit outcome. Never add the service-role key to Cloudflare or any `VITE_` variable.
 
 ### 2. Configure Supabase Auth URLs and providers
 
@@ -110,6 +124,8 @@ This repository is configured for the **Cloudflare Workers Builds** workflow:
 
 For a separate **Cloudflare Pages** project connected directly to Git, use `npm run build` as the build command, `dist` as the output directory, and no deploy command. Choose either Pages or Workers Builds.
 
+The repository's `wrangler.jsonc` is for Workers Builds. A Cloudflare Pages log may warn that this file does not contain `pages_build_output_dir` and skip it; that warning is nonfatal when Pages is configured with `dist` as its output directory. The TypeScript check in `npm run build` must still pass before the build can deploy.
+
 For a local production deploy:
 
 ```sh
@@ -127,10 +143,15 @@ npm run deploy
 - `/leaderboards` — global player rankings, team leaderboards, and scores for public quizzes with all-time, monthly, and weekly filters.
 - `/settings` — account details, appearance, privacy, notification preferences, sign-out, and account deletion.
 - `/users/:username` — public profile, with opt-in quiz statistics, recent public quiz activity, public team affiliations, and eligible achievements.
+- `/admin` — platform-administrator-only account, team, public quiz, and report review tools. The role is checked by Supabase and is independent of team roles.
 
 The signed-out homepage includes platform information, public quizzes ranked by completed attempts, and account creation links. The signed-in homepage shows your teams, recent quiz activity, recommendations based on your preferred FIRST program and team assignments, and database-derived completed quiz, score, correct-answer, and streak statistics. Users without activity see empty states instead of fabricated progress. The Phase 4 migration only exposes published public quiz metadata to anonymous visitors; private quizzes, answer keys, and personal dashboard data remain restricted.
 
 Public global and quiz leaderboards include only users who opt in under Settings; the setting is off by default. These boards never expose email addresses or usernames, and show a profile picture only when the user's profile is public. Team member rankings are available only to members of that team. Public team competitions include aggregate results from public quizzes and opted-in participants only, and require at least three eligible participants before a team appears. Time filters use calendar months and weeks (Monday through Sunday).
+
+### Administration and moderation
+
+Only project owners can grant the separate platform-administrator role. Database RPCs verify that role for every administration read and action; team owners and coaches do not receive platform privileges. The administration page provides registered-user, team, published-public-quiz, and report views. Account suspensions and reinstatements go through the `moderate-account` Edge Function, which rejects self-actions and actions against other platform administrators and records an audit result. Users can report another creator's published public quiz for inappropriate content, incorrect answers, copyright concerns, spam, or another issue. Reports are private to administrators and limited to 10 per account in a rolling 24-hour window. Removing a quiz unpublishes and privatizes it, removes active team assignments, retains historical attempts, and blocks republishing until an administrator restores it.
 
 ### Public profiles and privacy
 
@@ -243,6 +264,16 @@ Correct answers are not readable through the normal quiz/question APIs or sent t
 2. Verify the new indexes exist for invitation creators, team-linked quizzes, assignment creators, game participants, and achievement lookups.
 3. Use separate accounts to confirm private quiz/team data and other players’ live responses remain inaccessible; verify the existing protected RPCs continue to support authorized actions.
 4. If the project is linked to Supabase CLI, compare the checked-in table and relationship types with `supabase gen types typescript --linked --schema public`.
+
+## Test Phase 17
+
+1. Apply the Phase 17 migration after Phase 16 and confirm RLS is enabled on all five new tables. Verify authenticated users cannot write to the administrator registry or read reports and audit records directly.
+2. Grant a test platform administrator through the Supabase SQL Editor. Confirm that administrator can open `/admin`, while an ordinary account, team coach, and team owner cannot access administration data or call protected moderation RPCs.
+3. As a registered user, report another creator's published public quiz with each supported reason. Confirm duplicate active reports are rejected, attempts to report your own quiz or a private/draft quiz fail, and the 11th report in 24 hours is rejected.
+4. Review and dismiss a report, reopen it, and resolve it with a note. Verify only platform administrators can view reporter details or change report status.
+5. Remove a public quiz. Confirm it becomes a private draft, active team assignments are removed, historical attempts remain, and the creator cannot republish it. Restore it and confirm it remains a private draft until its creator publishes it again.
+6. Suspend and reinstate a separate test account. Confirm it cannot sign in while suspended, the administrator cannot moderate their own account or another administrator, and both successful and failed actions have audit outcomes.
+7. Remove the test administrator through the SQL Editor and confirm `/admin` and all administrator RPCs are denied afterward. Deploy the `moderate-account` Edge Function and verify no service-role key is present in frontend or Cloudflare build variables.
 
 ## Test Phase 3
 

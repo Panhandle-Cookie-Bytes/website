@@ -6,7 +6,7 @@ import { useAuth } from "../contexts/AuthContext";
 const APP_VERSION = "0:03:9";
 
 export function SiteLayout() {
-  const { user, profile, signOut } = useAuth();
+  const { user, profile, isPlatformAdmin, signOut } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -60,6 +60,7 @@ export function SiteLayout() {
                 <NavLink to="/games" onClick={closeMenu}>Live games</NavLink>
                 <NavLink to="/teams" onClick={closeMenu}>My teams</NavLink>
                 <NavLink to="/settings" onClick={closeMenu}>Settings</NavLink>
+                {isPlatformAdmin && <NavLink to="/admin" onClick={closeMenu}>Administration</NavLink>}
                 <button className="nav-action" type="button" onClick={() => void handleSignOut()}>
                   Sign out
                 </button>
