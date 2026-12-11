@@ -339,12 +339,24 @@ export function LeaderboardPage() {
       ) : !leaderboardRows.length ? (
         <div className="panel leaderboard-empty">
           {scope === "quiz" ? <BookOpenCheck size={25} aria-hidden="true" /> : <Trophy size={25} aria-hidden="true" />}
-          <h3>No rankings yet</h3>
-          <p>{scope === "global" || scope === "quiz"
-            ? "Opted-in players with completed quizzes will appear here."
-            : teamMode === "competition"
-              ? "Public teams with enough opted-in participants will appear as results come in."
-              : "Completed assigned quizzes will appear here."}</p>
+          <h3>{scope === "quiz" && publicQuizzes.length === 0 ? "No public quizzes available" : "No rankings yet"}</h3>
+          <p>{scope === "global"
+            ? "Global rankings show registered players who opted in to public leaderboards and have completed at least one quiz."
+            : scope === "quiz"
+              ? publicQuizzes.length === 0
+                ? "A quiz must be published with public visibility before it can have a public leaderboard."
+                : "An opted-in player must complete this public quiz before scores appear."
+              : teamMode === "competition"
+                ? "A public team needs at least three opted-in competitors with completed public quizzes to appear."
+                : "Members appear here after completing quizzes assigned to this team."}</p>
+          {scope === "global" && (
+            <Link
+              className="button button-secondary"
+              to={isRegisteredUser ? "/settings" : "/sign-in?next=%2Fsettings"}
+            >
+              {isRegisteredUser ? "Manage leaderboard visibility" : "Sign in to manage visibility"}
+            </Link>
+          )}
         </div>
       ) : (
         <ol className="leaderboard-list" aria-label="Leaderboard rankings">
