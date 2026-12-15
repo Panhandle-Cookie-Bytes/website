@@ -1,25 +1,32 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes, Link } from "react-router-dom";
 import { AuthProvider } from "./contexts/AuthContext";
 import { RouteGuard } from "./components/RouteGuard";
 import { SiteLayout } from "./components/SiteLayout";
-import { AuthPage } from "./pages/AuthPage";
-import { HomePage } from "./pages/HomePage";
-import { AuthCallbackPage, ForgotPasswordPage, ResetPasswordPage } from "./pages/PasswordPages";
-import { ProfilePage } from "./pages/ProfilePage";
-import { PublicProfilePage } from "./pages/PublicProfilePage";
-import { TeamDashboardPage } from "./pages/TeamDashboardPage";
-import { TeamSettingsPage } from "./pages/TeamSettingsPage";
-import { TeamJoinPage, TeamsPage } from "./pages/TeamsPage";
-import { AboutPage } from "./pages/AboutPage";
-import { QuizEditorPage } from "./pages/QuizEditorPage";
-import { QuizDetailPage, QuizResultsPage, QuizTakePage } from "./pages/QuizPracticePages";
-import { QuizzesPage } from "./pages/QuizzesPage";
-import { QuizExplorerPage } from "./pages/QuizExplorerPage";
-import { GameCenterPage } from "./pages/GameCenterPage";
-import { GameJoinPage } from "./pages/GameJoinPage";
-import { LiveGamePage } from "./pages/LiveGamePage";
-import { LeaderboardPage } from "./pages/LeaderboardPage";
-import { PlatformAdminPage } from "./pages/PlatformAdminPage";
+
+const AuthPage = lazy(() => import("./pages/AuthPage").then(({ AuthPage: page }) => ({ default: page })));
+const HomePage = lazy(() => import("./pages/HomePage").then(({ HomePage: page }) => ({ default: page })));
+const AuthCallbackPage = lazy(() => import("./pages/PasswordPages").then(({ AuthCallbackPage: page }) => ({ default: page })));
+const ForgotPasswordPage = lazy(() => import("./pages/PasswordPages").then(({ ForgotPasswordPage: page }) => ({ default: page })));
+const ResetPasswordPage = lazy(() => import("./pages/PasswordPages").then(({ ResetPasswordPage: page }) => ({ default: page })));
+const ProfilePage = lazy(() => import("./pages/ProfilePage").then(({ ProfilePage: page }) => ({ default: page })));
+const PublicProfilePage = lazy(() => import("./pages/PublicProfilePage").then(({ PublicProfilePage: page }) => ({ default: page })));
+const TeamDashboardPage = lazy(() => import("./pages/TeamDashboardPage").then(({ TeamDashboardPage: page }) => ({ default: page })));
+const TeamSettingsPage = lazy(() => import("./pages/TeamSettingsPage").then(({ TeamSettingsPage: page }) => ({ default: page })));
+const TeamJoinPage = lazy(() => import("./pages/TeamsPage").then(({ TeamJoinPage: page }) => ({ default: page })));
+const TeamsPage = lazy(() => import("./pages/TeamsPage").then(({ TeamsPage: page }) => ({ default: page })));
+const AboutPage = lazy(() => import("./pages/AboutPage").then(({ AboutPage: page }) => ({ default: page })));
+const QuizEditorPage = lazy(() => import("./pages/QuizEditorPage").then(({ QuizEditorPage: page }) => ({ default: page })));
+const QuizDetailPage = lazy(() => import("./pages/QuizPracticePages").then(({ QuizDetailPage: page }) => ({ default: page })));
+const QuizResultsPage = lazy(() => import("./pages/QuizPracticePages").then(({ QuizResultsPage: page }) => ({ default: page })));
+const QuizTakePage = lazy(() => import("./pages/QuizPracticePages").then(({ QuizTakePage: page }) => ({ default: page })));
+const QuizzesPage = lazy(() => import("./pages/QuizzesPage").then(({ QuizzesPage: page }) => ({ default: page })));
+const QuizExplorerPage = lazy(() => import("./pages/QuizExplorerPage").then(({ QuizExplorerPage: page }) => ({ default: page })));
+const GameCenterPage = lazy(() => import("./pages/GameCenterPage").then(({ GameCenterPage: page }) => ({ default: page })));
+const GameJoinPage = lazy(() => import("./pages/GameJoinPage").then(({ GameJoinPage: page }) => ({ default: page })));
+const LiveGamePage = lazy(() => import("./pages/LiveGamePage").then(({ LiveGamePage: page }) => ({ default: page })));
+const LeaderboardPage = lazy(() => import("./pages/LeaderboardPage").then(({ LeaderboardPage: page }) => ({ default: page })));
+const PlatformAdminPage = lazy(() => import("./pages/PlatformAdminPage").then(({ PlatformAdminPage: page }) => ({ default: page })));
 
 function NotFoundPage() {
   return (
@@ -34,6 +41,7 @@ function NotFoundPage() {
 
 function AppRoutes() {
   return (
+    <Suspense fallback={<div className="page-status" role="status">Loading page…</div>}>
     <Routes>
       <Route element={<SiteLayout />}>
         <Route index element={<HomePage />} />
@@ -163,6 +171,7 @@ function AppRoutes() {
         <Route path="*" element={<Navigate to="/404" replace />} />
       </Route>
     </Routes>
+    </Suspense>
   );
 }
 

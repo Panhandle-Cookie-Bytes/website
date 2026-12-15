@@ -7,6 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "typecheck": "tsc -b",
     "build": "tsc -b && vite build",
+    "test": "tsx --test tests/quizReferences.test.ts",
     "preview": "vite preview --host 0.0.0.0",
     "deploy": "wrangler deploy"
   },
@@ -22,6 +23,7 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "@vitejs/plugin-react": "^4.3.4",
+    "tsx": "^4.23.16",
     "typescript": "^5.7.2",
     "vite": "^6.0.5",
     "wrangler": "4.161.0"

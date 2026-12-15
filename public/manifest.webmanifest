@@ -1,0 +1,18 @@
+{
+  "name": "Robotics Quizzes",
+  "short_name": "Robotics Quizzes",
+  "description": "A collaborative quiz platform for FIRST Robotics teams.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#013132",
+  "theme_color": "#013132",
+  "icons": [
+    {
+      "src": "/robotics-quizzes-logo.jpg",
+      "sizes": "768x768",
+      "type": "image/jpeg",
+      "purpose": "any"
+    }
+  ]
+}

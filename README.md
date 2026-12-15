@@ -1,6 +1,6 @@
 # Robotics Quizzes
 
-A FIRST Robotics learning platform built with React, TypeScript, Vite, and Supabase. Phases 1–9 provide authentication and privacy-aware profiles, team spaces and role-based membership, quiz authoring and practice, and a personalized dashboard. Phase 10 adds live games, Phase 11 adds privacy-controlled leaderboards, Phase 12 adds verified achievements, Phase 13 adds quiz management, Phase 14 adds public profiles with configurable statistics and team-affiliation sharing, Phase 15 adds account settings and safe account deletion, Phase 16 audits database indexes and RLS coverage, and Phase 17 adds platform administration, quiz reporting, and moderation.
+A FIRST Robotics learning platform built with React, TypeScript, Vite, and Supabase. Phases 1–9 provide authentication and privacy-aware profiles, team spaces and role-based membership, quiz authoring and practice, and a personalized dashboard. Phase 10 adds live games, Phase 11 adds privacy-controlled leaderboards, Phase 12 adds verified achievements, Phase 13 adds quiz management, Phase 14 adds public profiles with configurable statistics and team-affiliation sharing, Phase 15 adds account settings and safe account deletion, Phase 16 audits database indexes and RLS coverage, Phase 17 adds platform administration and moderation, Phase 18 improves responsive live-game layouts and adds install metadata, Phase 19 adds configurable seasons and protected question citations, Phase 20 lazy-loads page routes, and Phase 21 adds focused automated validation plus deployment checks.
 
 ## Stack and theme
 
@@ -58,6 +58,7 @@ In the Supabase project, open **SQL Editor** and run these files in order:
 21. [`supabase/migrations/20261211140000_phase15_settings.sql`](./supabase/migrations/20261211140000_phase15_settings.sql) — stores notification preferences and adds privacy-safe account anonymization, quiz succession, and deletion safeguards.
 22. [`supabase/migrations/20261212120000_phase16_database_architecture.sql`](./supabase/migrations/20261212120000_phase16_database_architecture.sql) — adds indexes for common foreign-key lookups and fails if RLS is disabled on any application table.
 23. [`supabase/migrations/20261213120000_phase17_admin_moderation.sql`](./supabase/migrations/20261213120000_phase17_admin_moderation.sql) — adds a separate platform-administrator registry, private quiz reports, audit tables, protected moderation functions, and safeguards against republishing removed quizzes.
+24. [`supabase/migrations/20261214120000_phase19_seasonal_content.sql`](./supabase/migrations/20261214120000_phase19_seasonal_content.sql) — adds optional creator-entered seasons and question source references, protected RPC access with RLS and HTTPS validation, and preserves season/citation data when duplicating quizzes.
 
 If earlier migrations have already been applied, run only the migrations you have not applied yet. Do not skip Phase 2; Phase 3 and Phase 4 depend on its team tables and access helpers.
 
@@ -72,6 +73,8 @@ The existing schema is kept as the single source of truth; Phase 16 does not cre
 - Team privacy and quiz publication are represented by `visibility` and `status` rather than duplicate `privacy` and `published` columns. Membership and response tables use composite keys where they prevent duplicate relationships or submissions.
 
 Phase 16 verified RLS on the 22 application tables that existed at that point and added indexes for common lookups. Phase 17 adds five platform-administration, report, and audit tables; RLS is enabled on all five, with protected `SECURITY DEFINER` RPCs performing validated access and writes. The `Database` type in `src/types/database.ts` includes the application tables and their public foreign-key relationships; app-facing result types remain alongside it. When a linked Supabase project is available, compare it with `supabase gen types typescript --linked --schema public` before publishing schema changes.
+
+Phase 19 stores season labels as creator-entered text rather than baking a competition year into the schema. Creators can attach up to five source references per question; source links must use HTTPS. The reference table has RLS enabled and no client table grants: protected RPCs check quiz editing or published-quiz access before writing or returning citations. Citations are supplied by creators and are not independently verified. FIRST program topic suggestions are editable tags, not official rules or generated quiz answers.
 
 Platform-administrator access is stored separately from profiles and team roles. After applying Phase 17, a project owner must grant the first administrator directly in the Supabase SQL Editor:
 
@@ -132,6 +135,8 @@ For a local production deploy:
 npm run build
 npm run deploy
 ```
+
+The app publishes a web manifest and references the existing brand image for install metadata. It does not register a service worker, provide offline mode, or claim offline support.
 
 ## Pages and capabilities
 
@@ -274,6 +279,15 @@ Correct answers are not readable through the normal quiz/question APIs or sent t
 5. Remove a public quiz. Confirm it becomes a private draft, active team assignments are removed, historical attempts remain, and the creator cannot republish it. Restore it and confirm it remains a private draft until its creator publishes it again.
 6. Suspend and reinstate a separate test account. Confirm it cannot sign in while suspended, the administrator cannot moderate their own account or another administrator, and both successful and failed actions have audit outcomes.
 7. Remove the test administrator through the SQL Editor and confirm `/admin` and all administrator RPCs are denied afterward. Deploy the `moderate-account` Edge Function and verify no service-role key is present in frontend or Cloudflare build variables.
+
+## Test phases 18–21
+
+1. Run `npm test`, `npm run typecheck`, and `npm run build`. The automated tests cover season and citation input normalization; they do not simulate Supabase authorization or scoring.
+2. Apply the Phase 19 migration after Phase 17. Verify a quiz owner or authorized team editor can save a season and question citations, while an unrelated user cannot read draft/private citations or write citation rows directly. Verify published public quizzes expose only citation metadata, never correct answers.
+3. Edit, reorder, and duplicate a quiz with citations. Confirm citations remain attached to their intended question positions after saving and are copied to a duplicate. Try non-HTTPS links, oversized fields, six citations on one question, and references to nonexistent question positions; the save should fail without exposing direct table access.
+4. On phones and tablets, join a live quiz and verify answers and submit controls are touch-friendly, forms do not trigger automatic zoom, the content fits around device safe areas, and the host/player views remain usable. On a large display, verify the host question and answer choices are enlarged.
+5. Inspect the built site manifest and install prompt on supported browsers. Offline behavior is not implemented.
+6. With a configured Supabase project and separate test accounts, repeat the existing authentication, coach/student permissions, quiz creation and submission, live-game speed scoring, and unauthorized-access checks in Test Phases 3, 10, 15, and 16. Client unit tests do not replace these database-backed security checks.
 
 ## Test Phase 3
 

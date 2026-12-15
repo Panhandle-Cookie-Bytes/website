@@ -199,6 +199,7 @@ export function QuizDetailPage() {
         )}
         <div className="quiz-detail-facts">
           <span>{quiz.difficulty} difficulty</span>
+          {quiz.competition_season && <span>Season: {quiz.competition_season}</span>}
           <span><BookOpen size={16} aria-hidden="true" /> {quiz.question_count} questions</span>
           <span><Clock3 size={16} aria-hidden="true" /> About {quiz.estimated_minutes} min</span>
           <span>{quiz.play_count} {quiz.play_count === 1 ? "play" : "plays"}</span>
@@ -207,6 +208,26 @@ export function QuizDetailPage() {
           {bestScore !== null && <span>Best score: {bestScore}%</span>}
           {user && personalAttemptCount > 0 && <span>Your completed attempts: {personalAttemptCount}</span>}
         </div>
+        {quiz.source_references.length > 0 && (
+          <section className="quiz-detail-sources" aria-label="Quiz source references">
+            <h2>Sources</h2>
+            <p>References are provided by the quiz creator; verify details against current official materials.</p>
+            <ul>
+              {quiz.source_references.map((source, index) => (
+                <li key={`${source.question_position}-${index}`}>
+                  <span>Question {source.question_position}</span>
+                  <div>
+                    <strong>{source.source_title || "Source"}</strong>
+                    {(source.section_reference || source.page_reference) && (
+                      <small>{[source.section_reference, source.page_reference ? `p. ${source.page_reference}` : ""].filter(Boolean).join(" · ")}</small>
+                    )}
+                    {source.source_url && <a href={source.source_url} target="_blank" rel="noreferrer">Open source</a>}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
         {attemptHistory.length > 0 && (
           <section className="quiz-improvement-history" aria-label="Your recent quiz scores">
             <strong>Your recent scores</strong>

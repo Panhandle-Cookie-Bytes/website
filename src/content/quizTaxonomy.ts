@@ -21,3 +21,10 @@ export const QUIZ_DIFFICULTIES: QuizDifficulty[] = [
   "Advanced",
   "Expert",
 ];
+
+export const FIRST_TOPIC_SUGGESTIONS: Record<string, string[]> = {
+  FLL: ["Robot missions", "Mission scoring", "Competition rules", "Robot design", "Innovation Project"],
+  FTC: ["Game manual", "Game rules", "Robot inspection", "Scoring", "Game strategy", "Programming", "Engineering"],
+  FRC: ["Game manual", "Game rules", "Robot inspection", "Scoring", "Field elements", "Strategy", "Programming", "Mechanical design", "Electrical systems", "Safety"],
+  "General FIRST": ["FIRST history", "Gracious Professionalism", "Coopertition", "Team culture", "Safety", "Engineering principles"],
+};

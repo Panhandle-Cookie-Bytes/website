@@ -12,7 +12,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
-import { QUIZ_CATEGORIES, QUIZ_DIFFICULTIES } from "../content/quizTaxonomy";
+import { FIRST_TOPIC_SUGGESTIONS, QUIZ_CATEGORIES, QUIZ_DIFFICULTIES } from "../content/quizTaxonomy";
 import { createQuiz, getQuizEditor, updateQuiz, type QuizChanges } from "../services/quizService";
 import { getQuizMediaUrls, uploadQuizImage } from "../services/quizMediaService";
 import { canCreateQuizzes, listMyTeams } from "../services/teamService";
@@ -20,6 +20,7 @@ import type {
   Program,
   QuizQuestionInput,
   QuizQuestionType,
+  QuizSourceReference,
   QuizStatus,
   QuizVisibility,
 } from "../types/database";
@@ -44,6 +45,7 @@ function makeQuestion(): QuizQuestionInput {
     correct_index: 0,
     correct_indices: [0],
     explanation: "",
+    source_references: [],
     image_path: null,
     image_url: null,
     point_value: 1,
@@ -57,6 +59,7 @@ function makeInitialForm(): QuizChanges {
     description: "",
     program: "FTC",
     category: QUIZ_CATEGORIES[0],
+    competition_season: "",
     difficulty: "Intermediate",
     visibility: "private",
     status: "draft",
@@ -137,6 +140,7 @@ export function QuizEditorPage() {
         description: editor.quiz.description,
         program: editor.quiz.program,
         category: editor.quiz.category,
+        competition_season: editor.quiz.competition_season ?? "",
         difficulty: editor.quiz.difficulty,
         visibility: editor.quiz.visibility,
         status: editor.quiz.status,
@@ -184,12 +188,32 @@ export function QuizEditorPage() {
     setForm((existing) => ({ ...existing, [key]: value }));
   }
 
+  function toggleTopic(topic: string) {
+    const selected = form.tags.includes(topic);
+    if (!selected && form.tags.length >= 10) {
+      setError("Use up to 10 tags, including suggested topics.");
+      return;
+    }
+    updateForm("tags", selected ? form.tags.filter((tag) => tag !== topic) : [...form.tags, topic]);
+  }
+
   function updateQuestion(index: number, changes: Partial<QuizQuestionInput>) {
     setForm((existing) => ({
       ...existing,
       questions: existing.questions.map((question, questionIndex) =>
         questionIndex === index ? { ...question, ...changes } : question),
     }));
+  }
+
+  function updateQuestionSource(
+    questionIndex: number,
+    sourceIndex: number,
+    key: keyof QuizSourceReference,
+    value: string,
+  ) {
+    const sources = [...form.questions[questionIndex].source_references];
+    sources[sourceIndex] = { ...sources[sourceIndex], [key]: value };
+    updateQuestion(questionIndex, { source_references: sources });
   }
 
   function updateOption(questionIndex: number, optionIndex: number, value: string) {
@@ -414,6 +438,15 @@ export function QuizEditorPage() {
                 </select>
               </label>
             </div>
+            <label className="field">
+              <span>Competition season <small>optional · enter the season as named by your team or source</small></span>
+              <input
+                value={form.competition_season}
+                onChange={(event) => updateForm("competition_season", event.target.value)}
+                maxLength={80}
+                placeholder="e.g. FTC 2026–2027"
+              />
+            </label>
             <div className="form-row">
               <label className="field">
                 <span>Visibility</span>
@@ -461,6 +494,20 @@ export function QuizEditorPage() {
                 maxLength={320}
               />
             </label>
+            <fieldset className="quiz-topic-suggestions">
+              <legend>Suggested {form.program} topics <small>optional · add relevant topics as tags</small></legend>
+              <div>
+                {FIRST_TOPIC_SUGGESTIONS[form.program].map((topic) => (
+                  <button
+                    className={`quiz-topic-chip${form.tags.includes(topic) ? " is-selected" : ""}`}
+                    key={topic}
+                    type="button"
+                    aria-pressed={form.tags.includes(topic)}
+                    onClick={() => toggleTopic(topic)}
+                  >{topic}</button>
+                ))}
+              </div>
+            </fieldset>
             <div className="quiz-media-field">
               <span className="field-title">Cover image <small>optional · JPG, PNG, or WebP up to 5 MB</small></span>
               <label className="button button-secondary button-small">
@@ -561,7 +608,12 @@ export function QuizEditorPage() {
                     ...existing,
                     questions: [
                       ...existing.questions.slice(0, questionIndex + 1),
-                      { ...question, options: [...question.options], correct_indices: [...question.correct_indices] },
+                      {
+                        ...question,
+                        options: [...question.options],
+                        correct_indices: [...question.correct_indices],
+                        source_references: question.source_references.map((source) => ({ ...source })),
+                      },
                       ...existing.questions.slice(questionIndex + 1),
                     ],
                   }))} disabled={form.questions.length >= 50}><Copy size={14} aria-hidden="true" /></button>
@@ -662,6 +714,70 @@ export function QuizEditorPage() {
                 <span>Explanation <small>optional · shown after submission if enabled</small></span>
                 <textarea value={question.explanation} onChange={(event) => updateQuestion(questionIndex, { explanation: event.target.value })} maxLength={1000} rows={2} placeholder="Explain why this answer is correct." />
               </label>
+              <fieldset className="quiz-source-editor">
+                <legend>Source references <small>Optional · cite materials used to verify this question</small></legend>
+                {question.source_references.map((source, sourceIndex) => (
+                  <div className="quiz-source-fields" key={sourceIndex}>
+                    <label className="field">
+                      <span>Source title</span>
+                      <input
+                        value={source.source_title}
+                        onChange={(event) => updateQuestionSource(questionIndex, sourceIndex, "source_title", event.target.value)}
+                        maxLength={160}
+                        placeholder="Official manual"
+                      />
+                    </label>
+                    <label className="field">
+                      <span>Section</span>
+                      <input
+                        value={source.section_reference}
+                        onChange={(event) => updateQuestionSource(questionIndex, sourceIndex, "section_reference", event.target.value)}
+                        maxLength={120}
+                        placeholder="Section or rule number"
+                      />
+                    </label>
+                    <label className="field">
+                      <span>Page</span>
+                      <input
+                        value={source.page_reference}
+                        onChange={(event) => updateQuestionSource(questionIndex, sourceIndex, "page_reference", event.target.value)}
+                        maxLength={40}
+                        placeholder="Page number"
+                      />
+                    </label>
+                    <label className="field quiz-source-url">
+                      <span>HTTPS source link</span>
+                      <input
+                        type="url"
+                        value={source.source_url}
+                        onChange={(event) => updateQuestionSource(questionIndex, sourceIndex, "source_url", event.target.value)}
+                        maxLength={2048}
+                        placeholder="https://..."
+                      />
+                    </label>
+                    <button
+                      className="text-button quiz-source-remove"
+                      type="button"
+                      onClick={() => updateQuestion(questionIndex, {
+                        source_references: question.source_references.filter((_, index) => index !== sourceIndex),
+                      })}
+                    >Remove source</button>
+                  </div>
+                ))}
+                <button
+                  className="text-button"
+                  type="button"
+                  onClick={() => updateQuestion(questionIndex, {
+                    source_references: [...question.source_references, {
+                      source_title: "",
+                      section_reference: "",
+                      page_reference: "",
+                      source_url: "",
+                    }],
+                  })}
+                  disabled={question.source_references.length >= 5}
+                ><Plus size={14} aria-hidden="true" /> Add source reference</button>
+              </fieldset>
             </article>
           ))}
           <button className="button button-secondary add-question-button" type="button" onClick={() => setForm((existing) => ({ ...existing, questions: [...existing.questions, makeQuestion()] }))} disabled={form.questions.length >= 50}>

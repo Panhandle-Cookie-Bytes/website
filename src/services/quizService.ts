@@ -14,8 +14,9 @@ import type {
   TeamRole,
 } from "../types/database";
 import { getQuizMediaUrls } from "./quizMediaService";
+import { getQuizContentReferences, saveQuizContentReferences } from "./quizReferenceService";
 
-const QUIZ_COLUMNS = "id,created_by,title,description,program,category,difficulty,visibility,status,allow_question_preview,team_id,tags,cover_image_path,default_question_time_seconds,randomize_questions,randomize_answers,show_explanations,allow_multiple_attempts,show_correct_answers,allow_public_duplication,allow_team_editing,created_at,updated_at";
+const QUIZ_COLUMNS = "id,created_by,title,description,program,category,competition_season,difficulty,visibility,status,allow_question_preview,team_id,tags,cover_image_path,default_question_time_seconds,randomize_questions,randomize_answers,show_explanations,allow_multiple_attempts,show_correct_answers,allow_public_duplication,allow_team_editing,created_at,updated_at";
 const ASSIGNMENT_COLUMNS = "team_id,quiz_id,assigned_by,due_at,assigned_at";
 
 export interface QuizChanges {
@@ -23,6 +24,7 @@ export interface QuizChanges {
   description: string;
   program: Program;
   category: string;
+  competition_season: string;
   difficulty: Quiz["difficulty"];
   visibility: QuizVisibility;
   status: QuizStatus;
@@ -183,9 +185,10 @@ export async function getQuiz(quizId: string): Promise<Quiz> {
 }
 
 export async function getQuizEditor(quizId: string): Promise<QuizEditorData> {
-  const [editorResult, quiz] = await Promise.all([
+  const [editorResult, quiz, references] = await Promise.all([
     requireSupabase().rpc("get_quiz_editor", { _quiz_id: quizId }),
     getQuiz(quizId),
+    getQuizContentReferences(quizId),
   ]);
   const { data, error } = editorResult;
   if (error) throw error;
@@ -202,6 +205,9 @@ export async function getQuizEditor(quizId: string): Promise<QuizEditorData> {
         correct_index: row.correct_option_index,
         correct_indices: row.correct_option_indices ?? [row.correct_option_index],
         explanation: row.explanation ?? "",
+        source_references: references.sourceReferences
+          .filter((source) => source.question_position === row.question_position)
+          .map(({ question_position: _position, ...source }) => source),
         image_path: row.image_path,
         image_url: row.image_path ? imageUrls.get(row.image_path) ?? null : null,
         point_value: row.point_value ?? 1,
@@ -233,7 +239,7 @@ function quizRpcArguments(quizId: string, changes: QuizChanges) {
     _show_correct_answers: changes.show_correct_answers,
     _allow_public_duplication: changes.allow_public_duplication,
     _allow_team_editing: changes.allow_team_editing,
-    _questions: changes.questions,
+    _questions: changes.questions.map(({ source_references: _sources, ...question }) => question),
   };
 }
 
@@ -243,6 +249,7 @@ export async function createQuiz(changes: QuizChanges, quizId: string): Promise<
   });
   if (error) throw error;
   if (!data) throw new Error("The quiz was saved without an ID. Check your quiz list before retrying.");
+  await saveQuizContentReferences(data, changes.competition_season, changes.questions);
   return data;
 }
 
@@ -251,6 +258,7 @@ export async function updateQuiz(quizId: string, changes: QuizChanges): Promise<
     ...quizRpcArguments(quizId, changes),
   });
   if (error) throw error;
+  await saveQuizContentReferences(quizId, changes.competition_season, changes.questions);
 }
 
 export async function listFavoriteQuizzes(): Promise<Quiz[]> {

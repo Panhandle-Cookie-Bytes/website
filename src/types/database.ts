@@ -175,6 +175,7 @@ export type Quiz = {
   description: string;
   program: Program;
   category: string;
+  competition_season: string | null;
   difficulty: QuizDifficulty;
   visibility: QuizVisibility;
   status: QuizStatus;
@@ -330,6 +331,7 @@ export type QuizExplorerRow = {
 };
 
 export type QuizDetailData = QuizExplorerRow & {
+  competition_season: string | null;
   visibility: QuizVisibility;
   status: QuizStatus;
   allow_question_preview: boolean;
@@ -341,6 +343,18 @@ export type QuizDetailData = QuizExplorerRow & {
   tags: string[];
   cover_image_path: string | null;
   cover_image_url: string | null;
+  source_references: QuizQuestionSource[];
+};
+
+export type QuizSourceReference = {
+  source_title: string;
+  section_reference: string;
+  page_reference: string;
+  source_url: string;
+};
+
+export type QuizQuestionSource = QuizSourceReference & {
+  question_position: number;
 };
 
 export type QuizQuestionType =
@@ -374,6 +388,12 @@ export type QuizQuestion = {
   created_at: string;
 };
 
+export type QuizQuestionSourceTable = QuizQuestionSource & {
+  id: string;
+  question_id: string;
+  created_at: string;
+};
+
 export type QuizQuestionInput = {
   question_type: QuizQuestionType;
   prompt: string;
@@ -385,6 +405,7 @@ export type QuizQuestionInput = {
   image_url?: string | null;
   point_value: number;
   time_limit_seconds: number | null;
+  source_references: QuizSourceReference[];
 };
 
 export type QuizEditorData = {
@@ -757,6 +778,7 @@ export interface Database {
           description?: string;
           program: Program;
           category: string;
+          competition_season?: string | null;
           difficulty?: QuizDifficulty;
           visibility?: QuizVisibility;
           status?: QuizStatus;
@@ -783,6 +805,7 @@ export interface Database {
           description?: string;
           program?: Program;
           category?: string;
+          competition_season?: string | null;
           difficulty?: QuizDifficulty;
           visibility?: QuizVisibility;
           status?: QuizStatus;
@@ -840,6 +863,27 @@ export interface Database {
         };
         Relationships: [
           Relationship<"quiz_questions_quiz_id_fkey", ["quiz_id"], "quizzes", ["id"]>
+        ];
+      };
+      quiz_question_sources: {
+        Row: QuizQuestionSourceTable;
+        Insert: {
+          id?: string;
+          question_id: string;
+          source_title?: string;
+          section_reference?: string;
+          page_reference?: string;
+          source_url?: string;
+          created_at?: string;
+        };
+        Update: {
+          source_title?: string;
+          section_reference?: string;
+          page_reference?: string;
+          source_url?: string;
+        };
+        Relationships: [
+          Relationship<"quiz_question_sources_question_id_fkey", ["question_id"], "quiz_questions", ["id"]>
         ];
       };
       team_quiz_assignments: {
@@ -1434,6 +1478,25 @@ export interface Database {
           time_limit_seconds: number | null;
         }[];
       };
+      get_quiz_content_references: {
+        Args: { _quiz_id: string };
+        Returns: {
+          competition_season: string | null;
+          question_position: number | null;
+          source_title: string | null;
+          section_reference: string | null;
+          page_reference: string | null;
+          source_url: string | null;
+        }[];
+      };
+      set_quiz_content_references: {
+        Args: {
+          _quiz_id: string;
+          _competition_season: string | null;
+          _sources: Json;
+        };
+        Returns: undefined;
+      };
       start_quiz_attempt: {
         Args: { _quiz_id: string };
         Returns: Omit<QuizAttemptStart, "image_url">[];
@@ -1503,7 +1566,7 @@ export interface Database {
       };
       get_quiz_detail: {
         Args: { _quiz_id: string };
-        Returns: Omit<QuizDetailData, "cover_image_url">[];
+        Returns: Omit<QuizDetailData, "cover_image_url" | "competition_season" | "source_references">[];
       };
       get_public_quiz_question_preview: {
         Args: { _quiz_id: string };

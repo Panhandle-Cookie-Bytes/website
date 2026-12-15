@@ -7,6 +7,7 @@ import type {
   QuizQuestionPreview,
 } from "../types/database";
 import { getQuizMediaUrls } from "./quizMediaService";
+import { getQuizContentReferences } from "./quizReferenceService";
 
 export type QuizExplorerSort =
   | "most_popular"
@@ -46,15 +47,19 @@ export async function listPublicQuizzes(filters: QuizExplorerFilters): Promise<Q
 }
 
 export async function getPublicQuizDetail(quizId: string): Promise<QuizDetailData> {
-  const { data, error } = await requireSupabase().rpc("get_quiz_detail", {
-    _quiz_id: quizId,
-  });
+  const [detailResult, references] = await Promise.all([
+    requireSupabase().rpc("get_quiz_detail", { _quiz_id: quizId }),
+    getQuizContentReferences(quizId),
+  ]);
+  const { data, error } = detailResult;
   if (error) throw error;
   const quiz = data[0];
   if (!quiz) throw new Error("This quiz could not be found or is unavailable to your account.");
   const imageUrls = await getQuizMediaUrls([quiz.cover_image_path]);
   return {
     ...quiz,
+    competition_season: references.competitionSeason,
+    source_references: references.sourceReferences,
     cover_image_url: quiz.cover_image_path ? imageUrls.get(quiz.cover_image_path) ?? null : null,
     play_count: Number(quiz.play_count),
     favorite_count: Number(quiz.favorite_count),
