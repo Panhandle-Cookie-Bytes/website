@@ -133,6 +133,7 @@ p { color: var(--muted); }
 
 .nav-wrap {
   display: flex;
+  position: relative;
   min-height: 76px;
   align-items: center;
   justify-content: space-between;
@@ -163,6 +164,20 @@ p { color: var(--muted); }
 .account-chip { display: flex; align-items: center; gap: 9px; color: var(--soft); font-size: 13px; font-weight: 600; }
 .account-chip-avatar { display: grid; width: 32px; height: 32px; place-items: center; border: 1px solid rgba(91, 192, 190, 0.35); border-radius: 50%; color: var(--teal); background: rgba(91, 192, 190, 0.1); }
 .mobile-menu-toggle { display: none; }
+.account-menu { position: relative; z-index: 12; flex: 0 0 auto; }
+.account-menu-trigger { display: grid; width: 44px; height: 44px; flex: 0 0 44px; place-items: center; padding: 3px; border: 1px solid var(--line); border-radius: 50%; color: var(--white); background: rgba(var(--text-rgb), 0.035); cursor: pointer; }
+.account-menu-trigger:hover, .account-menu-trigger[aria-expanded="true"] { border-color: rgba(91, 192, 190, 0.55); background: rgba(91, 192, 190, 0.08); }
+.account-menu-trigger .profile-avatar-small { width: 36px; height: 36px; flex: 0 0 36px; aspect-ratio: 1; }
+.account-menu-panel { position: absolute; z-index: 20; top: calc(100% + 10px); right: 0; width: 280px; max-width: calc(100vw - 24px); padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel-strong); box-shadow: 0 14px 40px rgba(0, 0, 0, 0.3); }
+.account-menu-heading { display: flex; min-width: 0; align-items: center; gap: 11px; padding: 10px; border-bottom: 1px solid var(--line); color: var(--white); font-size: 13px; font-weight: 700; }
+.account-menu-heading > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.account-menu-heading .profile-avatar-small { width: 40px; height: 40px; flex: 0 0 40px; aspect-ratio: 1; }
+.account-menu-links { display: grid; gap: 2px; padding-top: 6px; }
+.account-menu-links > a, .account-menu-signout { display: flex; min-height: 42px; align-items: center; gap: 11px; padding: 0 11px; border: 0; border-radius: 7px; color: var(--soft); background: transparent; font-size: 13px; text-align: left; cursor: pointer; }
+.account-menu-links > a:hover, .account-menu-signout:hover { color: var(--white); background: rgba(var(--text-rgb), 0.07); }
+.account-menu-links svg { flex: 0 0 17px; color: var(--teal); }
+.account-menu-divider { height: 1px; margin: 5px 4px; background: var(--line); }
+.account-menu-signout { width: 100%; }
 
 .button {
   display: inline-flex;
@@ -1420,4 +1435,26 @@ p { color: var(--muted); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; }
+}
+
+@media (max-width: 1100px) {
+  .nav-wrap { min-height: 68px; gap: 12px; }
+  .mobile-menu-toggle { display: grid; width: 42px; height: 42px; flex: 0 0 42px; margin-left: auto; place-items: center; border: 1px solid var(--line); border-radius: 8px; color: var(--white); background: rgba(var(--text-rgb), 0.04); cursor: pointer; }
+  .mobile-menu-toggle svg { width: 19px; }
+  .primary-nav { position: absolute; z-index: 11; top: calc(100% + 1px); right: -12px; left: -12px; display: none; align-items: stretch; gap: 0; margin: 0; padding: 9px 20px 17px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 10px 10px; background: var(--panel-strong); box-shadow: 0 14px 28px rgba(0, 0, 0, 0.18); }
+  .primary-nav.is-open { display: flex; flex-direction: column; }
+  .primary-nav > a:not(.button), .nav-action { min-height: 44px; padding: 10px 4px; text-align: left; }
+  .primary-nav .nav-cta { align-self: flex-start; margin-top: 6px; }
+  :root[data-theme="light"] .primary-nav { background: rgba(243, 247, 247, 0.99); }
+}
+
+@media (max-width: 500px) {
+  .nav-wrap { width: calc(100% - 24px); gap: 8px; }
+  .brand { gap: 7px; }
+  .brand-logo { width: 36px; height: 36px; }
+  .brand-name { font-size: 14px; }
+  .mobile-menu-toggle { width: 40px; height: 40px; flex-basis: 40px; }
+  .account-menu-trigger { width: 42px; height: 42px; flex-basis: 42px; }
+  .account-menu-trigger .profile-avatar-small { width: 34px; height: 34px; flex-basis: 34px; }
+  .primary-nav { right: -4px; left: -4px; }
 }

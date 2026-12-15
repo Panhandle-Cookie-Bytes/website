@@ -1,21 +1,49 @@
-import { useState } from "react";
-import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
-import { ArrowRight, Menu, X } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
+import { ArrowRight, BookOpen, Gamepad2, LogOut, Menu, Settings, Shield, UserRound, Users, X } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
+import { ProfileAvatar } from "./ProfileAvatar";
 
 const APP_VERSION = "0:03:9";
 
 export function SiteLayout() {
   const { user, profile, isPlatformAdmin, signOut } = useAuth();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+  const location = useLocation();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    function handlePointerDown(event: PointerEvent) {
+      if (event.target instanceof Node && !accountMenuRef.current?.contains(event.target)) {
+        setAccountMenuOpen(false);
+      }
+    }
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setAccountMenuOpen(false);
+    }
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [accountMenuOpen]);
+
+  useEffect(() => {
+    setMenuOpen(false);
+    setAccountMenuOpen(false);
+  }, [location.pathname]);
 
   async function handleSignOut() {
     setSignOutError(null);
     try {
       await signOut();
       setMenuOpen(false);
+      setAccountMenuOpen(false);
       navigate("/");
     } catch (error) {
       setSignOutError(error instanceof Error ? error.message : "Could not sign out.");
@@ -24,6 +52,10 @@ export function SiteLayout() {
 
   function closeMenu() {
     setMenuOpen(false);
+  }
+
+  function closeAccountMenu() {
+    setAccountMenuOpen(false);
   }
 
   return (
@@ -54,18 +86,7 @@ export function SiteLayout() {
             <NavLink to="/explore" onClick={closeMenu}>Explore quizzes</NavLink>
             <NavLink to="/leaderboards" onClick={closeMenu}>Leaderboards</NavLink>
             <NavLink to="/about" onClick={closeMenu}>About us</NavLink>
-            {user && !user.is_anonymous ? (
-              <>
-                <NavLink to="/quizzes" onClick={closeMenu}>My quizzes</NavLink>
-                <NavLink to="/games" onClick={closeMenu}>Live games</NavLink>
-                <NavLink to="/teams" onClick={closeMenu}>My teams</NavLink>
-                <NavLink to="/settings" onClick={closeMenu}>Settings</NavLink>
-                {isPlatformAdmin && <NavLink to="/admin" onClick={closeMenu}>Administration</NavLink>}
-                <button className="nav-action" type="button" onClick={() => void handleSignOut()}>
-                  Sign out
-                </button>
-              </>
-            ) : (
+            {(!user || user.is_anonymous) && (
               <>
                 <NavLink to="/games/join" onClick={closeMenu}>Join a game</NavLink>
                 {!user && (
@@ -80,12 +101,46 @@ export function SiteLayout() {
             )}
           </nav>
           {user && !user.is_anonymous && (
-            <Link className="account-chip" to="/settings" aria-label="Open your settings">
-              <span className="account-chip-avatar" aria-hidden="true">
-                {(profile?.display_name || user.email || "A").slice(0, 1).toUpperCase()}
-              </span>
-              <span>{profile?.display_name || "Your profile"}</span>
-            </Link>
+            <div className="account-menu" ref={accountMenuRef}>
+              <button
+                className="account-menu-trigger"
+                type="button"
+                aria-label={`Open account menu for ${profile?.display_name || "your account"}`}
+                aria-expanded={accountMenuOpen}
+                aria-controls="account-menu-panel"
+                onClick={() => setAccountMenuOpen((open) => !open)}
+              >
+                <ProfileAvatar
+                  path={profile?.avatar_url ?? null}
+                  name={profile?.display_name || user.email || "Account"}
+                  size="small"
+                />
+              </button>
+              {accountMenuOpen && (
+                <div className="account-menu-panel" id="account-menu-panel">
+                  <div className="account-menu-heading">
+                    <ProfileAvatar
+                      path={profile?.avatar_url ?? null}
+                      name={profile?.display_name || user.email || "Account"}
+                      size="small"
+                    />
+                    <span>{profile?.display_name || "Your profile"}</span>
+                  </div>
+                  <nav className="account-menu-links" aria-label="Account">
+                    <NavLink to="/profile" onClick={closeAccountMenu}><UserRound size={17} aria-hidden="true" /> Profile</NavLink>
+                    <NavLink to="/quizzes" onClick={closeAccountMenu}><BookOpen size={17} aria-hidden="true" /> My quizzes</NavLink>
+                    <NavLink to="/games" onClick={closeAccountMenu}><Gamepad2 size={17} aria-hidden="true" /> Live games</NavLink>
+                    <NavLink to="/teams" onClick={closeAccountMenu}><Users size={17} aria-hidden="true" /> My teams</NavLink>
+                    {isPlatformAdmin && <NavLink to="/admin" onClick={closeAccountMenu}><Shield size={17} aria-hidden="true" /> Administration</NavLink>}
+                    <span className="account-menu-divider" aria-hidden="true" />
+                    <NavLink to="/settings" onClick={closeAccountMenu}><Settings size={17} aria-hidden="true" /> Settings</NavLink>
+                    <button className="account-menu-signout" type="button" onClick={() => void handleSignOut()}>
+                      <LogOut size={17} aria-hidden="true" /> Sign out
+                    </button>
+                  </nav>
+                </div>
+              )}
+            </div>
           )}
         </div>
       </header>
