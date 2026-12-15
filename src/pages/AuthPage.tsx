@@ -112,12 +112,12 @@ export function AuthPage({ mode }: AuthPageProps) {
   return (
     <section className="auth-page">
       <div className="auth-aside">
-        <span className="eyebrow"><span className="eyebrow-mark" /> Your next step starts here</span>
-        <h1>{isSignUp ? <>Make room for<br /><span>what’s possible.</span></> : <>Good to see<br /><span>you again.</span></>}</h1>
+        <span className="eyebrow"><span className="eyebrow-mark" /> For FIRST teams</span>
+        <h1>{isSignUp ? <>Create an account<br /><span>to practice together.</span></> : <>Access your quizzes<br /><span>and assignments.</span></>}</h1>
         <p>{isSignUp
-          ? "Create your account to start building stronger FIRST knowledge, one question at a time."
-          : "Pick up where your curiosity left off. Your FIRST learning journey is waiting."}</p>
-        <div className="auth-aside-note"><Mail size={18} aria-hidden="true" /><span>Email verification helps keep your account yours.</span></div>
+          ? "Join a team, take assigned quizzes, or create quizzes of your own."
+          : "Sign in to take quizzes, review results, and access your team space."}</p>
+        <div className="auth-aside-note"><Mail size={18} aria-hidden="true" /><span>{isSignUp ? "Verify your email to finish creating your account." : "Use the email address linked to your account."}</span></div>
       </div>
       <div className="auth-card">
         <div className="auth-card-heading">

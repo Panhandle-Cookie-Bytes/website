@@ -27,32 +27,32 @@ const features = [
   {
     icon: PenLine,
     title: "Create custom quizzes",
-    description: "Turn the topics your team is learning into focused multiple-choice practice.",
+    description: "Write multiple-choice questions about the rules, design, or engineering your team is learning.",
   },
   {
     icon: Gamepad2,
-    title: "Play live quiz games",
-    description: "Host a live room or compete with teammates in timed, real-time quiz rounds.",
+    title: "Run a live quiz game",
+    description: "Host a game room or join a timed quiz with your teammates.",
   },
   {
     icon: BookOpenCheck,
-    title: "Learn FIRST game rules",
-    description: "Practice the rules, strategy, and details that make a difference on the field.",
+    title: "Practice FIRST topics",
+    description: "Review game rules, robot design, programming, and engineering.",
   },
   {
     icon: UsersRound,
-    title: "Challenge teammates",
-    description: "Coaches can assign quizzes so teammates can practice the same material.",
+    title: "Assign team practice",
+    description: "Coaches can assign quizzes to team members for focused practice.",
   },
   {
     icon: ChartNoAxesCombined,
-    title: "Track your progress",
-    description: "Review real scores and answers after each completed quiz.",
+    title: "Review quiz results",
+    description: "See your scores and answers after completing a quiz.",
   },
   {
     icon: Share2,
-    title: "Share quizzes with teams",
-    description: "Publish public quizzes and make them available to other robotics teams.",
+    title: "Publish public quizzes",
+    description: "Make a published quiz available to other robotics teams.",
   },
 ];
 
@@ -368,20 +368,18 @@ export function HomePage() {
         <div className="hero-grid">
           <div className="hero-copy">
             <span className="eyebrow"><span className="eyebrow-mark" /> Built for FIRST teams</span>
-            <h1>Learn Robotics.<br />Challenge Your Team.<br /><span>Get Competition Ready.</span></h1>
+            <h1>Practice FIRST knowledge.<br /><span>Build team confidence.</span></h1>
             <p className="hero-description">
-              A collaborative quiz platform built for FIRST Robotics teams. Master game rules,
-              test your engineering knowledge, and compete with teammates.
+              Create and take quizzes on FIRST game rules, robotics, and engineering. Coaches can
+              assign practice, and teams can compete in live quiz games.
             </p>
             <div className="hero-actions">
               <Link className="button button-primary" to="/sign-up">Get Started <ArrowRight size={17} aria-hidden="true" /></Link>
               <a className="button button-secondary" href="#popular-quizzes">Explore Quizzes <ArrowDown size={16} aria-hidden="true" /></a>
             </div>
-            <div className="hero-proof"><span className="proof-icon"><ShieldCheck size={17} aria-hidden="true" /></span>For curious builders, thoughtful teammates, and future innovators</div>
+            <div className="hero-proof"><span className="proof-icon"><ShieldCheck size={17} aria-hidden="true" /></span>For FLL, FTC, and FRC teams</div>
           </div>
           <div className="hero-art" aria-hidden="true">
-            <div className="art-orbit orbit-one" /><div className="art-orbit orbit-two" />
-            <div className="art-node node-top" /><div className="art-node node-side" />
             <div className="robot-blueprint">
               <div className="blueprint-topline"><span>FIELD NOTES</span><span>FQ / 001</span></div>
               <div className="blueprint-grid">
@@ -409,9 +407,9 @@ export function HomePage() {
 
       <section className="content-section" id="what-you-can-do">
         <div className="section-heading">
-          <span className="eyebrow"><span className="eyebrow-mark" /> A smarter way to practice</span>
-          <h2>More than memorizing.<br /><span>Ready for the real world.</span></h2>
-          <p>Great robots start with curious, capable people. Build knowledge that moves your whole team forward.</p>
+          <span className="eyebrow"><span className="eyebrow-mark" /> What teams can do</span>
+          <h2>Build your FIRST knowledge,<br /><span>one question at a time.</span></h2>
+          <p>Create quizzes from the topics your team is learning, practice together, and review results.</p>
         </div>
         <div className="feature-grid">
           {features.map(({ icon: Icon, title, description }, index) => (
@@ -428,21 +426,21 @@ export function HomePage() {
 
       <section className="steps-section" id="how-it-works">
         <div className="steps-intro">
-          <span className="eyebrow"><span className="eyebrow-mark" /> Start where you are</span>
-          <h2>Small steps.<br /><span>Big breakthroughs.</span></h2>
-          <p>Find a team, choose what to learn, then turn practice into progress.</p>
+          <span className="eyebrow"><span className="eyebrow-mark" /> How it works</span>
+          <h2>From practice<br /><span>to progress.</span></h2>
+          <p>Join a team, choose a quiz, and review what you learn.</p>
           <Link className="text-link" to="/sign-up">Create your free account <ArrowRight size={17} aria-hidden="true" /></Link>
         </div>
         <ol className="steps-list">
-          <li><span className="step-count">01</span><div><h3>Join or create a team</h3><p>Find your crew or set up a team space with your teammates and coach.</p></div></li>
-          <li><span className="step-count">02</span><div><h3>Find or create a quiz</h3><p>Explore public quizzes, practice an assignment, or write your own questions.</p></div></li>
-          <li><span className="step-count">03</span><div><h3>Learn, practice, compete</h3><p>Answer questions, review your results, and keep building your knowledge.</p></div></li>
+          <li><span className="step-count">01</span><div><h3>Join or create a team</h3><p>Create a team space or accept an invitation from your coach.</p></div></li>
+          <li><span className="step-count">02</span><div><h3>Choose or write a quiz</h3><p>Browse public quizzes, open a team assignment, or write your own.</p></div></li>
+          <li><span className="step-count">03</span><div><h3>Answer and review</h3><p>Take a quiz, check your results, or join a live game with your team.</p></div></li>
         </ol>
       </section>
 
       <section className="closing-section">
         <div className="closing-mark" aria-hidden="true"><Bot size={30} strokeWidth={1.6} /></div>
-        <div><span className="eyebrow">The next great idea starts here</span><h2>Ready to build what’s next?</h2><p>Join a community that learns by asking better questions.</p></div>
+        <div><span className="eyebrow">Practice together</span><h2>Learn on and off the field.</h2><p>Create an account to join a team, take assigned quizzes, or write your own.</p></div>
         <Link className="button button-light" to="/sign-up">Get Started <ArrowRight size={17} aria-hidden="true" /></Link>
       </section>
     </>

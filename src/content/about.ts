@@ -9,21 +9,21 @@ const creators: CreatorProfile[] = [];
 
 export const aboutContent = {
   introduction:
-    "Robotics Quizzes is a place for robotics teams to practice what they learn, share knowledge, and feel more prepared for competition.",
+    "Robotics Quizzes helps FIRST teams create, assign, and take quizzes about game rules, robot design, programming, and engineering.",
   mission:
-    "We want learning to be a practical part of building robots: approachable for every student, useful to mentors, and shaped around the questions teams actually face.",
+    "Coaches can assign quizzes, students can practice on their own, and everyone can review results. Teams can also write quizzes for the topics they are working on.",
   values: [
     {
-      title: "Learn by doing",
-      description: "Short practice quizzes help turn rules and concepts into knowledge you can use.",
+      title: "Practice with purpose",
+      description: "Use quizzes to review game rules and robotics concepts between team meetings.",
     },
     {
-      title: "Build together",
-      description: "Coaches can organize a team space and share practice with the people they mentor.",
+      title: "Practice as a team",
+      description: "Coaches can organize a team space and assign quizzes to team members.",
     },
     {
-      title: "Made for robotics",
-      description: "The platform is designed for the curious builders and volunteers who make robotics possible.",
+      title: "Focused on FIRST",
+      description: "Create quizzes for FIRST programs and season-specific topics.",
     },
   ],
   creators,
