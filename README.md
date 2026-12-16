@@ -63,6 +63,7 @@ In the Supabase project, open **SQL Editor** and run these files in order:
 26. [`supabase/migrations/20261216100000_assignment_email_queue.sql`](./supabase/migrations/20261216100000_assignment_email_queue.sql) — adds private delivery tracking fields for the Google Apps Script assignment-email queue and marks pre-existing assignments as already handled.
 27. [`supabase/migrations/20261216110000_team_column_select_permissions.sql`](./supabase/migrations/20261216110000_team_column_select_permissions.sql) — grants authenticated team members column-level read access to the Phase 20 owner-role and assignment-approval fields; existing row-level security still applies.
 28. [`supabase/migrations/20261216120000_quiz_point_value_adapter_fix.sql`](./supabase/migrations/20261216120000_quiz_point_value_adapter_fix.sql) — repairs quiz question saves on databases where Phase 20 is already applied by adapting 1,000-point values for the legacy replacement function.
+29. [`supabase/migrations/20261216130000_delete_quiz_live_game_guard.sql`](./supabase/migrations/20261216130000_delete_quiz_live_game_guard.sql) — reports a clear reason when a quiz cannot be deleted because live-game history still references it.
 
 If earlier migrations have already been applied, run only the migrations you have not applied yet. Do not skip Phase 2; Phase 3 and Phase 4 depend on its team tables and access helpers.
 

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type PropsWithChildren } from "react";
-import { AlertCircle, X } from "lucide-react";
+import { AlertCircle } from "lucide-react";
 
 interface ErrorEntry {
   id: string;
@@ -102,9 +102,6 @@ function AlertDialog({ message, onDismiss }: { message: string; onDismiss: () =>
         <div className="error-dialog-heading">
           <span className="error-dialog-icon"><AlertCircle size={20} aria-hidden="true" /></span>
           <h2 id="error-dialog-title">Something went wrong</h2>
-          <button className="icon-button quiz-icon-button" type="button" aria-label="Dismiss error" onClick={onDismiss}>
-            <X size={17} aria-hidden="true" />
-          </button>
         </div>
         <p id="error-dialog-message">{message}</p>
         <button ref={dismissButton} className="button button-primary" type="button" onClick={onDismiss}>

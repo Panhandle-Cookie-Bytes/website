@@ -159,7 +159,7 @@ export function QuizzesPage() {
       }
     } catch (actionError: unknown) {
       setFeedback({
-        message: actionError instanceof Error ? actionError.message : "That quiz action could not be completed.",
+        message: getErrorMessage(actionError, "That quiz action could not be completed."),
         error: true,
       });
     } finally {
@@ -169,7 +169,7 @@ export function QuizzesPage() {
 
   function confirmDelete(quiz: QuizListItem["quiz"]) {
     if (!window.confirm(
-      `Delete "${quiz.title}"? This cannot be undone. Quizzes with attempt history or team assignments must be unpublished or unassigned instead.`,
+      `Delete "${quiz.title}"? This cannot be undone. Quizzes with attempt history, live-game history, or team assignments must be unpublished or unassigned instead.`,
     )) return;
     void performAction(quiz.id, () => deleteQuiz(quiz.id), "Quiz deleted.");
   }
