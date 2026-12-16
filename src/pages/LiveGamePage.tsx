@@ -13,6 +13,7 @@ import {
   Trophy,
   UserRoundX,
   UsersRound,
+  X,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { ErrorDialog } from "../components/ErrorDialog";
@@ -31,6 +32,20 @@ import {
   submitLiveGameAnswer,
 } from "../services/liveGameService";
 import type { LiveGameSnapshotRow } from "../types/database";
+
+function ordinalPlace(place: number) {
+  const lastTwoDigits = place % 100;
+  const suffix = lastTwoDigits >= 11 && lastTwoDigits <= 13
+    ? "th"
+    : place % 10 === 1
+      ? "st"
+      : place % 10 === 2
+        ? "nd"
+        : place % 10 === 3
+          ? "rd"
+          : "th";
+  return `${place}${suffix}`;
+}
 
 export function LiveGamePage() {
   const { gameId = "" } = useParams();
@@ -106,6 +121,16 @@ export function LiveGamePage() {
 
   const game = rows[0] ?? null;
   const isHost = game?.is_host ?? false;
+  const isStudentLive = Boolean(game && !isHost && game.status === "running");
+  useEffect(() => {
+    if (isStudentLive) {
+      document.body.classList.add("game-player-focus");
+      return () => document.body.classList.remove("game-player-focus");
+    }
+    document.body.classList.remove("game-player-focus");
+    return undefined;
+  }, [isStudentLive]);
+
   useEffect(() => {
     setSelectedOptions([]);
   }, [game?.game_id, game?.current_question_position]);
@@ -156,7 +181,9 @@ export function LiveGamePage() {
   }, [game?.status, refresh]);
 
   useEffect(() => {
-    if (!game || game.status !== "running" || !game.auto_advance || secondsLeft > 0) return;
+    if (!game || game.status !== "running" || secondsLeft > 0
+      || (game.phase === "results" && !game.auto_advance)
+      || (!isHost && !ownPlayer)) return;
     const expiredAt = game.phase === "results" ? game.results_deadline : game.question_deadline;
     if (!expiredAt || Date.parse(expiredAt) > getEstimatedServerNow()) return;
     const advanceKey = `${game.game_id}:${game.current_question_position}:${game.phase}`;
@@ -180,7 +207,7 @@ export function LiveGamePage() {
       .finally(() => {
         if (pendingAutoAdvanceKey.current === advanceKey) pendingAutoAdvanceKey.current = null;
       });
-  }, [game, getEstimatedServerNow, refresh, secondsLeft]);
+  }, [game, getEstimatedServerNow, isHost, ownPlayer, refresh, secondsLeft]);
 
   async function handleStart() {
     if (!game) return;
@@ -330,29 +357,40 @@ export function LiveGamePage() {
     : null;
   const timerProgressTotal = game.phase === "results" ? 5 : game.timer_seconds;
   const maxAnswerCount = Math.max(1, ...(game.answer_counts ?? []));
+  const ownScore = ownPlayer?.player_score ?? 0;
+  const playersAhead = players
+    .filter((player) => (player.player_score ?? 0) > ownScore)
+    .sort((left, right) => (right.player_score ?? 0) - (left.player_score ?? 0));
+  const ownPlace = ownPlayer ? playersAhead.length + 1 : null;
+  const playerAhead = playersAhead[0] ?? null;
+  const pointsBehind = playerAhead ? (playerAhead.player_score ?? 0) - ownScore : 0;
 
   return (
-    <section className={`account-page game-room-page${isHost ? " game-room-host" : ""}`}>
-      <Link className="text-link game-back-link" to={isHost ? "/games" : "/games/join"}><ArrowLeft size={15} aria-hidden="true" /> {isHost ? "Games" : "Join games"}</Link>
-      <header className="game-room-heading">
-        <div>
-          <span className="eyebrow"><span className="eyebrow-mark" /> {isHost ? "Host room" : "Player room"}</span>
-          <h1>{game.quiz_title}</h1>
-          <p>Hosted by {game.host_display_name}</p>
-        </div>
-        <div className="game-heading-actions">
-          <button className="button button-secondary game-refresh-button" type="button" disabled={loading} onClick={() => void refresh(true)}>
-            <RefreshCw size={14} aria-hidden="true" /> Refresh
-          </button>
-          <span className={`game-status-badge game-status-${game.status}`}>
-            <span aria-hidden="true" /> {game.status}
-          </span>
-        </div>
-      </header>
+    <section className={`account-page game-room-page${isHost ? " game-room-host" : ""}${isStudentLive ? " game-room-student" : ""}`}>
+      {!isStudentLive && (
+        <>
+          <Link className="text-link game-back-link" to={isHost ? "/games" : "/games/join"}><ArrowLeft size={15} aria-hidden="true" /> {isHost ? "Games" : "Join games"}</Link>
+          <header className="game-room-heading">
+            <div>
+              <span className="eyebrow"><span className="eyebrow-mark" /> {isHost ? "Host room" : "Player room"}</span>
+              <h1>{game.quiz_title}</h1>
+              <p>Hosted by {game.host_display_name}</p>
+            </div>
+            <div className="game-heading-actions">
+              <button className="button button-secondary game-refresh-button" type="button" disabled={loading} onClick={() => void refresh(true)}>
+                <RefreshCw size={14} aria-hidden="true" /> Refresh
+              </button>
+              <span className={`game-status-badge game-status-${game.status}`}>
+                <span aria-hidden="true" /> {game.status}
+              </span>
+            </div>
+          </header>
+        </>
+      )}
 
       {error && <ErrorDialog message={error} />}
-      {realtimeError && <p className="notice game-realtime-notice" role="status">{realtimeError}</p>}
-      {!isHost && ownPlayer && (
+      {realtimeError && !isStudentLive && <p className="notice game-realtime-notice" role="status">{realtimeError}</p>}
+      {!isHost && ownPlayer && !isStudentLive && (
         <div className="game-player-hud" aria-label="Your game status">
           <strong>{ownPlayer.player_display_name}</strong>
           <span>{ownPlayer.player_score ?? 0} pts</span>
@@ -403,10 +441,36 @@ export function LiveGamePage() {
       )}
 
       {game.status === "running" && (
-        <div className={`game-play-layout${isHost ? " game-play-host" : ""}`}>
-          <section className="account-panel panel game-question-panel">
+        <div className={`game-play-layout${isHost ? " game-play-host" : ""}${isStudentLive ? " game-play-student" : ""}`}>
+          {isStudentLive && game.phase === "results" ? (
+            <section className={`game-player-result-screen${ownPlayer?.your_answer_correct ? " is-correct" : ownAnswerSubmitted ? " is-incorrect" : " is-unanswered"}`}>
+              <header className="game-player-result-topline">
+                <Link to="/games/join">Quit</Link>
+                <span>{game.current_question_position} of {game.question_count}</span>
+                <strong>{ownScore}</strong>
+              </header>
+              <div className="game-player-result-content" aria-live="polite">
+                <h2>{ownPlayer?.your_answer_correct ? "Correct" : ownAnswerSubmitted ? "Incorrect" : "Time’s up"}</h2>
+                {ownPlayer?.your_answer_correct
+                  ? <Check size={64} aria-hidden="true" />
+                  : <X size={64} aria-hidden="true" />}
+                <div className="game-player-result-points">
+                  {earnedPoints === null ? "Calculating points…" : `+${earnedPoints}`}
+                </div>
+                {ownPlace !== null && (
+                  <p>
+                    You’re in {ordinalPlace(ownPlace)} place.
+                    {playerAhead && pointsBehind > 0 && <> {pointsBehind} points behind {playerAhead.player_display_name}.</>}
+                  </p>
+                )}
+              </div>
+            </section>
+          ) : (
+          <section className={`account-panel panel game-question-panel${isStudentLive ? " game-question-player" : ""}`}>
             <div className="game-question-topline">
-              <span>{game.phase === "results" ? "Results" : "Question"} {game.current_question_position} of {game.question_count}</span>
+              {isHost
+                ? <span>{game.phase === "results" ? "Results" : "Question"} {game.current_question_position} of {game.question_count}</span>
+                : <span className="sr-only">Question {game.current_question_position} of {game.question_count}</span>}
               <span className={`game-timer${secondsLeft <= 5 && game.phase === "question" ? " game-timer-urgent" : ""}`}>
                 <Timer size={16} aria-hidden="true" />
                 {game.phase === "results" && !game.auto_advance ? "Results" : `${secondsLeft}s`}
@@ -418,7 +482,7 @@ export function LiveGamePage() {
             <h2>{game.question_prompt}</h2>
             {isMultiSelect && <p className="game-question-instruction">Select all that apply.</p>}
 
-            {game.phase === "question" && ownAnswerSubmitted && (
+            {game.phase === "question" && isHost && ownAnswerSubmitted && (
               <div className="game-answer-waiting" role="status" aria-live="polite">
                 <span className="game-answer-waiting-icon"><Check size={23} aria-hidden="true" /></span>
                 <h3>Too fast? Hopefully that was the right answer!</h3>
@@ -428,7 +492,7 @@ export function LiveGamePage() {
               </div>
             )}
 
-            {game.phase === "question" && game.question_options && !ownAnswerSubmitted && (
+            {game.phase === "question" && game.question_options && (!ownAnswerSubmitted || !isHost) && (
               <>
                 <div className="game-answer-options">
                   {game.question_options.map((option, index) => {
@@ -516,14 +580,15 @@ export function LiveGamePage() {
               </div>
             )}
           </section>
+          )}
 
-          <aside className="account-panel panel game-score-panel">
-            <div className="game-score-heading">
-              <div><Trophy size={18} aria-hidden="true" /><h2>Leaderboard</h2></div>
-              <span>{answeredCount}/{players.length} answered</span>
-            </div>
-            <PlayerList players={players} compact canRemove={isHost} removingPlayerId={removingPlayerId} onRemove={(id) => void handleRemovePlayer(id)} />
-            {isHost && (
+          {isHost && (
+            <aside className="account-panel panel game-score-panel">
+              <div className="game-score-heading">
+                <div><Trophy size={18} aria-hidden="true" /><h2>Leaderboard</h2></div>
+                <span>{answeredCount}/{players.length} answered</span>
+              </div>
+              <PlayerList players={players} compact canRemove={isHost} removingPlayerId={removingPlayerId} onRemove={(id) => void handleRemovePlayer(id)} />
               <div className="game-running-host-actions">
                 {game.phase === "question" && (
                   <button className="button button-secondary game-skip-button" type="button" disabled={busy} onClick={() => void handleSkipQuestion()}>
@@ -539,11 +604,8 @@ export function LiveGamePage() {
                   End game now
                 </button>
               </div>
-            )}
-            {!isHost && game.phase === "results" && game.auto_advance && (
-              <p className="game-wait-message" role="status"><LoaderCircle size={15} aria-hidden="true" /> Next question in {secondsLeft}s</p>
-            )}
-          </aside>
+            </aside>
+          )}
         </div>
       )}
 
