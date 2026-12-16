@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowLeft,
   Check,
@@ -49,6 +49,7 @@ function ordinalPlace(place: number) {
 
 export function LiveGamePage() {
   const { gameId = "" } = useParams();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const [rows, setRows] = useState<LiveGameSnapshotRow[]>([]);
   const [loading, setLoading] = useState(true);
@@ -123,14 +124,16 @@ export function LiveGamePage() {
   const game = rows[0] ?? null;
   const isHost = game?.is_host ?? false;
   const isStudentLive = Boolean(game && !isHost && game.status === "running");
+  const isHostLive = Boolean(game && isHost && game.status === "running");
+  const isFocusedLive = isStudentLive || isHostLive;
   useEffect(() => {
-    if (isStudentLive) {
+    if (isFocusedLive) {
       document.body.classList.add("game-player-focus");
       return () => document.body.classList.remove("game-player-focus");
     }
     document.body.classList.remove("game-player-focus");
     return undefined;
-  }, [isStudentLive]);
+  }, [isFocusedLive]);
 
   useEffect(() => {
     setSelectedOptions([]);
@@ -292,10 +295,9 @@ export function LiveGamePage() {
     setError(null);
     try {
       await endLiveGame(game.game_id);
-      await refresh();
+      navigate("/games");
     } catch (endError) {
       setError(endError instanceof Error ? endError.message : "Could not end the game.");
-    } finally {
       setBusy(false);
     }
   }
@@ -388,8 +390,8 @@ export function LiveGamePage() {
     : [];
 
   return (
-    <section className={`account-page game-room-page${isHost ? " game-room-host" : ""}${isStudentLive ? " game-room-student" : ""}`}>
-      {!isStudentLive && (
+    <section className={`account-page game-room-page${isHost ? " game-room-host" : ""}${isStudentLive ? " game-room-student" : ""}${isHostLive ? " game-room-host-live" : ""}`}>
+      {!isFocusedLive && (
         <>
           <Link className="text-link game-back-link" to={isHost ? "/games" : "/games/join"}><ArrowLeft size={15} aria-hidden="true" /> {isHost ? "Games" : "Join games"}</Link>
           <header className="game-room-heading">
@@ -412,6 +414,11 @@ export function LiveGamePage() {
 
       {error && <ErrorDialog message={error} />}
       {realtimeError && !isStudentLive && <p className="notice game-realtime-notice" role="status">{realtimeError}</p>}
+      {isHostLive && (
+        <button className="button button-secondary game-host-exit" type="button" disabled={busy} onClick={() => void handleEndGame()}>
+          {busy ? "Ending quiz…" : "End quiz"}
+        </button>
+      )}
       {!isHost && ownPlayer && !isStudentLive && (
         <div className="game-player-hud" aria-label="Your game status">
           <strong>{ownPlayer.player_display_name}</strong>
@@ -546,9 +553,6 @@ export function LiveGamePage() {
                     : game.phase === "question"
                       ? "Reveal answer"
                       : game.current_question_position === game.question_count ? "Finish game" : "Show leaderboard"}
-                </button>
-                <button className="button button-secondary game-end-button" type="button" disabled={busy} onClick={() => void handleEndGame()}>
-                  End game now
                 </button>
               </div>
             )}
