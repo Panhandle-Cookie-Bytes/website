@@ -524,7 +524,7 @@ export type TeamQuizAssignment = {
 };
 
 export type LiveGameStatus = "lobby" | "running" | "completed" | "cancelled";
-export type LiveGamePhase = "question" | "results";
+export type LiveGamePhase = "question" | "results" | "leaderboard";
 
 export type LiveGameSnapshotRow = {
   game_id: string;
