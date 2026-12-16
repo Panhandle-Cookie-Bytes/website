@@ -6,6 +6,7 @@ import {
   ArrowUp,
   Copy,
   Eye,
+  FileSpreadsheet,
   GripVertical,
   ImagePlus,
   Plus,
@@ -16,6 +17,7 @@ import { FIRST_TOPIC_SUGGESTIONS, QUIZ_CATEGORIES, QUIZ_DIFFICULTIES } from "../
 import { createQuiz, getQuizEditor, updateQuiz, type QuizChanges } from "../services/quizService";
 import { getQuizMediaUrls, uploadQuizImage } from "../services/quizMediaService";
 import { canCreateQuizzes, listMyTeams } from "../services/teamService";
+import { importQuizSpreadsheet } from "../utils/quizSpreadsheet";
 import type {
   Program,
   QuizQuestionInput,
@@ -32,8 +34,7 @@ const questionTypes: { value: QuizQuestionType; label: string }[] = [
   { value: "multiple_select", label: "Select all that apply" },
   { value: "image_multiple_choice", label: "Image-based multiple choice" },
 ];
-const defaultQuestionTimeOptions = [0, 15, 30, 45, 60, 90, 120, 180, 300, 600];
-const questionTimeOptions = [5, 10, 15, 20, 30, 45, 60, 90, 120, 300, 600];
+const questionTimeOptions = [10, 20, 30, 45, 60];
 
 type QuizTeam = Awaited<ReturnType<typeof listMyTeams>>[number];
 
@@ -41,15 +42,15 @@ function makeQuestion(): QuizQuestionInput {
   return {
     question_type: "multiple_choice",
     prompt: "",
-    options: ["", ""],
+    options: ["", "", "", ""],
     correct_index: 0,
     correct_indices: [0],
     explanation: "",
     source_references: [],
     image_path: null,
     image_url: null,
-    point_value: 1,
-    time_limit_seconds: null,
+    point_value: 1000,
+    time_limit_seconds: 30,
   };
 }
 
@@ -101,6 +102,8 @@ export function QuizEditorPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [uploadingMedia, setUploadingMedia] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importBusy, setImportBusy] = useState(false);
   const [createAllowed, setCreateAllowed] = useState<boolean | null>(null);
   const [savedSnapshot, setSavedSnapshot] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -329,6 +332,7 @@ export function QuizEditorPage() {
         correct_index: correctIndices[0] ?? 0,
         correct_indices: correctIndices,
         explanation: question.explanation.trim(),
+        time_limit_seconds: question.time_limit_seconds ?? 30,
       };
     });
     const invalidQuestionIndex = cleanedQuestions.findIndex((question) =>
@@ -343,13 +347,19 @@ export function QuizEditorPage() {
       || (question.question_type === "true_false"
         && (question.options[0] !== "True" || question.options[1] !== "False"))
       || (question.question_type === "image_multiple_choice" && !question.image_path)
-      || question.point_value < 1
-      || question.point_value > 100
-      || (question.time_limit_seconds !== null
-        && (question.time_limit_seconds < 5 || question.time_limit_seconds > 600))
+      || ![0, 1000, 2000].includes(question.point_value)
+      || !questionTimeOptions.includes(question.time_limit_seconds)
       || question.explanation.length > 1000);
     if (invalidQuestionIndex !== -1) {
       setError(`Please complete question ${invalidQuestionIndex + 1}; check its choices, correct answer, points, and image.`);
+      return;
+    }
+    if (cleanedQuestions.filter((question) => question.point_value === 2000).length > 1) {
+      setError("Only one question per quiz can have doubled points.");
+      return;
+    }
+    if (cleanedQuestions.every((question) => question.point_value === 0)) {
+      setError("At least one question must award points.");
       return;
     }
 
@@ -365,6 +375,21 @@ export function QuizEditorPage() {
       setError(saveError instanceof Error ? saveError.message : "Could not save your quiz.");
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function handleSpreadsheetImport(file: File | undefined) {
+    if (!file) return;
+    setImportBusy(true);
+    setError(null);
+    try {
+      const questions = await importQuizSpreadsheet(file);
+      setForm((existing) => ({ ...existing, questions }));
+      setImportOpen(false);
+    } catch (importError) {
+      setError(importError instanceof Error ? importError.message : "The spreadsheet could not be imported.");
+    } finally {
+      setImportBusy(false);
     }
   }
 
@@ -547,19 +572,6 @@ export function QuizEditorPage() {
           <div className="panel-heading">
             <div><span className="eyebrow">Quiz settings</span><h2>Choose how it plays</h2></div>
           </div>
-          <div className="form-row">
-            <label className="field">
-              <span>Default question time</span>
-              <select
-                value={form.default_question_time_seconds}
-                onChange={(event) => updateForm("default_question_time_seconds", Number(event.target.value))}
-              >
-                {defaultQuestionTimeOptions.map((seconds) => (
-                  <option key={seconds} value={seconds}>{seconds === 0 ? "No time limit" : `${seconds} seconds`}</option>
-                ))}
-              </select>
-            </label>
-          </div>
           <div className="quiz-settings-grid">
             {([
               ["randomize_questions", "Randomize question order"],
@@ -587,7 +599,12 @@ export function QuizEditorPage() {
         <section className="quiz-question-editor">
           <div className="quiz-section-heading">
             <div><span className="eyebrow">Build your questions</span><h2>Questions</h2></div>
-            <span className="team-count">{form.questions.length} / 50</span>
+            <div className="quiz-question-toolbar">
+              <span className="team-count">{form.questions.length} / 50</span>
+              <button className="button button-secondary button-small" type="button" onClick={() => setImportOpen(true)}>
+                <FileSpreadsheet size={15} aria-hidden="true" /> Import XLSX
+              </button>
+            </div>
           </div>
           {form.questions.map((question, questionIndex) => (
             <article
@@ -700,12 +717,15 @@ export function QuizEditorPage() {
               <div className="form-row question-value-row">
                 <label className="field">
                   <span>Points</span>
-                  <input type="number" min={1} max={100} value={question.point_value} onChange={(event) => updateQuestion(questionIndex, { point_value: Number(event.target.value) })} required />
+                  <select value={question.point_value} onChange={(event) => updateQuestion(questionIndex, { point_value: Number(event.target.value) })}>
+                    <option value={1000}>1000 points</option>
+                    <option value={2000}>Double points (2000)</option>
+                    <option value={0}>No points</option>
+                  </select>
                 </label>
                 <label className="field">
-                  <span>Time limit <small>optional</small></span>
-                  <select value={question.time_limit_seconds ?? ""} onChange={(event) => updateQuestion(questionIndex, { time_limit_seconds: event.target.value ? Number(event.target.value) : null })}>
-                    <option value="">Use quiz default</option>
+                  <span>Time limit</span>
+                  <select value={question.time_limit_seconds ?? 30} onChange={(event) => updateQuestion(questionIndex, { time_limit_seconds: Number(event.target.value) })}>
                     {questionTimeOptions.map((seconds) => <option key={seconds} value={seconds}>{seconds} seconds</option>)}
                   </select>
                 </label>
@@ -807,6 +827,45 @@ export function QuizEditorPage() {
           </button>
         </div>
       </form>
+      {importOpen && (
+        <div className="quiz-import-backdrop" onMouseDown={(event) => {
+          if (event.target === event.currentTarget && !importBusy) setImportOpen(false);
+        }}>
+          <section
+            className="panel quiz-import-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="quiz-import-title"
+            aria-describedby="quiz-import-rules"
+          >
+            <div className="panel-heading">
+              <div><span className="eyebrow">Spreadsheet import</span><h2 id="quiz-import-title">Import quiz questions</h2></div>
+              <button className="icon-button quiz-icon-button" type="button" aria-label="Close import dialog" disabled={importBusy} onClick={() => setImportOpen(false)}>×</button>
+            </div>
+            <p id="quiz-import-rules">Choose an .xlsx file. The first worksheet must have a header row and one question per row. Importing replaces the questions currently in this quiz.</p>
+            <div className="quiz-import-rules">
+              <strong>Required columns (in any order)</strong>
+              <code>Question · Answer 1 · Answer 2 · Answer 3 · Answer 4 · Correct Answer</code>
+              <strong>Optional columns</strong>
+              <code>Time Limit (Seconds): 10, 20, 30, 45, or 60 (default 30)</code>
+              <code>Points: 0, 1000, or 2000 (default 1000; only one doubled question)</code>
+              <span>Correct Answer can be a number from 1–4 or the exact answer text. Formulas, blank answers, workbooks over 5 MB, or workbooks expanding beyond 20 MB are not supported. At least one question must award points.</span>
+            </div>
+            <label className="button button-primary quiz-import-file">
+              <FileSpreadsheet size={16} aria-hidden="true" /> {importBusy ? "Reading workbook…" : "Choose .xlsx file"}
+              <input
+                type="file"
+                accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+                disabled={importBusy}
+                onChange={(event) => {
+                  void handleSpreadsheetImport(event.currentTarget.files?.[0]);
+                  event.currentTarget.value = "";
+                }}
+              />
+            </label>
+          </section>
+        </div>
+      )}
     </section>
   );
 }

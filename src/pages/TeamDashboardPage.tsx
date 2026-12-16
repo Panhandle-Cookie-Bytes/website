@@ -11,6 +11,7 @@ import {
   leaveTeam,
   removeTeamMember,
   setTeamMemberRole,
+  setTeamMemberQuizAssignmentApproval,
   type TeamActivityItem,
   type TeamDashboardStats,
   type TeamDetails,
@@ -88,6 +89,19 @@ export function TeamDashboardPage() {
       await loadTeam();
     } catch (actionError) {
       setError(actionError instanceof Error ? actionError.message : "Could not update this member’s role.");
+    } finally {
+      setBusyMember(null);
+    }
+  }
+
+  async function handleQuizAssignmentApproval(memberId: string, approved: boolean) {
+    setBusyMember(memberId);
+    setError(null);
+    try {
+      await setTeamMemberQuizAssignmentApproval(teamId, memberId, approved);
+      await loadTeam();
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : "Could not update quiz assignment approval.");
     } finally {
       setBusyMember(null);
     }
@@ -171,7 +185,7 @@ export function TeamDashboardPage() {
             : <Users size={27} aria-hidden="true" />}
         </div>
         <div className="team-hero-copy">
-          <span className="eyebrow">{team.program} · Team {team.team_number}</span>
+          <span className="eyebrow">{team.program} · Team {team.team_number} · Owner is a {team.owner_role}</span>
           <h1>{team.name}</h1>
           <p>{team.description || "A FIRST team space for learning and building together."}</p>
           <span className={`privacy-badge${team.visibility === "public" ? " privacy-public" : ""}`}>
@@ -208,6 +222,8 @@ export function TeamDashboardPage() {
         teamId={team.id}
         userId={user?.id ?? ""}
         canManage={canInvite}
+        canAssign={canInvite || Boolean(currentMember?.can_assign_quizzes)}
+        members={members}
       />
 
       <div className="team-insights-grid">
@@ -310,6 +326,17 @@ export function TeamDashboardPage() {
                     >
                       Remove
                     </button>
+                  )}
+                  {canManageRoles && member.role === "student" && (
+                    <label className="roster-assignment-approval">
+                      <input
+                        type="checkbox"
+                        checked={member.can_assign_quizzes}
+                        disabled={busyMember === member.user_id}
+                        onChange={(event) => void handleQuizAssignmentApproval(member.user_id, event.target.checked)}
+                      />
+                      Can assign quizzes
+                    </label>
                   )}
                 </article>
               );

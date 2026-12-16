@@ -3,15 +3,17 @@ import type {
   Team,
   TeamChanges,
   TeamInvitationPreview,
+  TeamMemberAssignmentStats,
   TeamRole,
 } from "../types/database";
 
-const TEAM_COLUMNS = "id,name,team_number,program,description,logo_url,visibility,owner_id,created_at,updated_at";
-const MEMBER_COLUMNS = "team_id,user_id,role,joined_at";
+const TEAM_COLUMNS = "id,name,team_number,program,description,logo_url,visibility,owner_id,owner_role,created_at,updated_at";
+const MEMBER_COLUMNS = "team_id,user_id,role,can_assign_quizzes,joined_at";
 const TEAM_LOGO_BUCKET = "team-logos";
 
 export interface MyTeam extends Team {
   role: TeamRole;
+  can_assign_quizzes: boolean;
   joined_at: string;
 }
 
@@ -19,6 +21,7 @@ export interface TeamRosterMember {
   team_id: string;
   user_id: string;
   role: TeamRole;
+  can_assign_quizzes: boolean;
   joined_at: string;
   profile: {
     display_name: string;
@@ -109,7 +112,12 @@ export async function listMyTeams(userId: string): Promise<MyTeam[]> {
   const teamsById = new Map(teams.map((team) => [team.id, team]));
   const myTeams = memberships.flatMap((membership) => {
     const team = teamsById.get(membership.team_id);
-    return team ? [{ ...team, role: membership.role, joined_at: membership.joined_at }] : [];
+    return team ? [{
+      ...team,
+      role: membership.role,
+      can_assign_quizzes: membership.can_assign_quizzes,
+      joined_at: membership.joined_at,
+    }] : [];
   });
   return addSignedTeamLogos(myTeams);
 }
@@ -178,6 +186,7 @@ export async function createTeam(
     _program: changes.program,
     _description: changes.description,
     _visibility: changes.visibility,
+    _owner_role: changes.owner_role,
   });
   if (error) throw error;
   if (!data) throw new Error("The team was created without a team ID. Refresh and check your teams.");
@@ -192,6 +201,7 @@ export async function updateTeam(teamId: string, changes: TeamChanges): Promise<
     _program: changes.program,
     _description: changes.description,
     _visibility: changes.visibility,
+    _owner_role: changes.owner_role,
   });
   if (error) throw error;
 }
@@ -239,6 +249,19 @@ export async function setTeamMemberRole(teamId: string, userId: string, role: Ex
     _team_id: teamId,
     _user_id: userId,
     _new_role: role,
+  });
+  if (error) throw error;
+}
+
+export async function setTeamMemberQuizAssignmentApproval(
+  teamId: string,
+  userId: string,
+  approved: boolean,
+): Promise<void> {
+  const { error } = await requireSupabase().rpc("set_team_member_quiz_assignment_approval", {
+    _team_id: teamId,
+    _user_id: userId,
+    _approved: approved,
   });
   if (error) throw error;
 }
@@ -294,6 +317,21 @@ export async function getTeamLeaderboard(teamId: string): Promise<TeamLeaderboar
   });
   if (error) throw error;
   return data;
+}
+
+export async function listTeamMemberAssignmentStats(teamId: string): Promise<TeamMemberAssignmentStats[]> {
+  const { data, error } = await requireSupabase().rpc("get_team_member_assignment_stats", {
+    _team_id: teamId,
+  });
+  if (error) throw error;
+  return data.map((row) => ({
+    ...row,
+    attempt_count: Number(row.attempt_count),
+    average_score: row.average_score === null ? null : Number(row.average_score),
+    best_score: row.best_score === null ? null : Number(row.best_score),
+    latest_score: row.latest_score === null ? null : Number(row.latest_score),
+    correct_answers: Number(row.correct_answers),
+  }));
 }
 
 export async function canCreateQuizzes(): Promise<boolean> {

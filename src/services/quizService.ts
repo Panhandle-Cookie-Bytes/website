@@ -391,14 +391,16 @@ export async function getQuizAttemptResults(attemptId: string): Promise<QuizAtte
   }));
 }
 
-export async function listAssignableQuizzes(userId: string): Promise<Quiz[]> {
+export async function listAssignableQuizzes(userId: string, teamId: string): Promise<Quiz[]> {
   const { data, error } = await requireSupabase()
     .from("quizzes")
     .select(QUIZ_COLUMNS)
     .eq("status", "published")
     .order("title", { ascending: true });
   if (error) throw error;
-  return data.filter((quiz) => quiz.visibility === "public" || quiz.created_by === userId);
+  return data.filter((quiz) => quiz.visibility === "public"
+    || quiz.created_by === userId
+    || (quiz.visibility === "team" && quiz.team_id === teamId));
 }
 
 export async function assignQuizToTeam(teamId: string, quizId: string, dueAt: string | null): Promise<void> {
@@ -406,6 +408,30 @@ export async function assignQuizToTeam(teamId: string, quizId: string, dueAt: st
     _team_id: teamId,
     _quiz_id: quizId,
     _due_at: dueAt,
+  });
+  if (error) throw error;
+}
+
+export async function assignQuizToMember(
+  teamId: string,
+  quizId: string,
+  userId: string,
+  dueAt: string | null,
+): Promise<string> {
+  const { data, error } = await requireSupabase().rpc("assign_quiz_to_member", {
+    _team_id: teamId,
+    _quiz_id: quizId,
+    _user_id: userId,
+    _due_at: dueAt,
+  });
+  if (error) throw error;
+  if (typeof data !== "string") throw new Error("The assignment was not saved; check the team assignments before retrying.");
+  return data;
+}
+
+export async function removeQuizMemberAssignment(assignmentId: string): Promise<void> {
+  const { error } = await requireSupabase().rpc("remove_quiz_member_assignment", {
+    _assignment_id: assignmentId,
   });
   if (error) throw error;
 }

@@ -8,6 +8,7 @@ import {
   LoaderCircle,
   Radio,
   RefreshCw,
+  SkipForward,
   Timer,
   Trophy,
   UserRoundX,
@@ -21,8 +22,10 @@ import {
   cancelLiveGame,
   endLiveGame,
   getLiveGameSnapshot,
+  getLiveGameMyQuestionScore,
   linkLiveGameAccount,
   removeLiveGamePlayer,
+  skipLiveGameQuestion,
   startLiveGame,
   submitLiveGameAnswer,
 } from "../services/liveGameService";
@@ -43,6 +46,8 @@ export function LiveGamePage() {
   const [copied, setCopied] = useState(false);
   const [selectedOptions, setSelectedOptions] = useState<number[]>([]);
   const [pendingOptions, setPendingOptions] = useState<number[] | null>(null);
+  const [earnedPoints, setEarnedPoints] = useState<number | null>(null);
+  const lastScoredQuestionKey = useRef<string | null>(null);
   const lastAutoAdvanceKey = useRef<string | null>(null);
   const pendingAutoAdvanceKey = useRef<string | null>(null);
   const autoAdvanceRetryAfter = useRef(0);
@@ -99,6 +104,7 @@ export function LiveGamePage() {
   }, [gameId, refresh]);
 
   const game = rows[0] ?? null;
+  const isHost = game?.is_host ?? false;
   useEffect(() => {
     setSelectedOptions([]);
   }, [game?.game_id, game?.current_question_position]);
@@ -108,6 +114,23 @@ export function LiveGamePage() {
     [rows],
   );
   const ownPlayer = players.find((player) => player.is_current_user) ?? null;
+  useEffect(() => {
+    if (!game || game.phase !== "results" || isHost || !ownPlayer) {
+      if (game?.phase === "question") setEarnedPoints(null);
+      return;
+    }
+    const questionKey = `${game.game_id}:${game.current_question_position}`;
+    if (lastScoredQuestionKey.current === questionKey) return;
+    lastScoredQuestionKey.current = questionKey;
+    let active = true;
+    setEarnedPoints(null);
+    void getLiveGameMyQuestionScore(game.game_id, game.current_question_position)
+      .then((score) => { if (active) setEarnedPoints(score ?? 0); })
+      .catch((scoreError: unknown) => {
+        if (active) setError(scoreError instanceof Error ? scoreError.message : "Could not load points earned for this question.");
+      });
+    return () => { active = false; };
+  }, [game?.current_question_position, game?.game_id, game?.phase, isHost, ownPlayer]);
   const answeredCount = players.filter((player) => player.has_answered_current_question).length;
   const activeDeadline = game?.phase === "results"
     ? game.results_deadline
@@ -181,6 +204,21 @@ export function LiveGamePage() {
       await refresh();
     } catch (advanceError) {
       setError(advanceError instanceof Error ? advanceError.message : "Could not advance the game.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function handleSkipQuestion() {
+    if (!game) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const skipped = await skipLiveGameQuestion(game.game_id, game.current_question_position);
+      await refresh();
+      if (!skipped) setError("The question changed before it could be skipped. The game has been refreshed.");
+    } catch (skipError) {
+      setError(skipError instanceof Error ? skipError.message : "Could not skip this question.");
     } finally {
       setBusy(false);
     }
@@ -285,7 +323,6 @@ export function LiveGamePage() {
   }
 
   const ownAnswerSubmitted = ownPlayer?.has_answered_current_question ?? false;
-  const isHost = game.is_host;
   const isMultiSelect = game.question_type === "multiple_select";
   const joinUrl = game.join_code
     ? `${window.location.origin}/games/join?pin=${encodeURIComponent(game.join_code)}`
@@ -314,6 +351,12 @@ export function LiveGamePage() {
 
       {error && <p className="notice notice-error" role="alert">{error}</p>}
       {realtimeError && <p className="notice game-realtime-notice" role="status">{realtimeError}</p>}
+      {!isHost && ownPlayer && (
+        <div className="game-player-hud" aria-label="Your game status">
+          <strong>{ownPlayer.player_display_name}</strong>
+          <span>{ownPlayer.player_score ?? 0} pts</span>
+        </div>
+      )}
 
       {game.status === "lobby" && (
         <div className="account-panel panel game-lobby-panel">
@@ -379,7 +422,7 @@ export function LiveGamePage() {
                 <span className="game-answer-waiting-icon"><Check size={23} aria-hidden="true" /></span>
                 <h3>Too fast? Hopefully that was the right answer!</h3>
                 <p>Your answer is locked in and hidden until everyone has submitted.</p>
-                <strong>Max points: {game.question_point_value ?? 1}</strong>
+                <strong>Max points: {game.question_point_value ?? 1000}</strong>
                 <small>Correct answers earn more when you answer faster.</small>
               </div>
             )}
@@ -463,6 +506,12 @@ export function LiveGamePage() {
                   </p>
                 )}
                 {ownPlayer && !ownAnswerSubmitted && <p className="game-answer-feedback">No answer submitted for this question.</p>}
+                {!isHost && ownPlayer && earnedPoints !== null && (
+                  <div className="game-earned-points" role="status" aria-live="polite">
+                    <span>{ownAnswerSubmitted && ownPlayer.your_answer_correct ? "You earned" : "Points earned"}</span>
+                    <strong>+{earnedPoints} pts</strong>
+                  </div>
+                )}
               </div>
             )}
           </section>
@@ -475,6 +524,11 @@ export function LiveGamePage() {
             <PlayerList players={players} compact canRemove={isHost} removingPlayerId={removingPlayerId} onRemove={(id) => void handleRemovePlayer(id)} />
             {isHost && (
               <div className="game-running-host-actions">
+                {game.phase === "question" && (
+                  <button className="button button-secondary game-skip-button" type="button" disabled={busy} onClick={() => void handleSkipQuestion()}>
+                    <SkipForward size={15} aria-hidden="true" /> Skip question
+                  </button>
+                )}
                 <button className="button button-primary game-next-button" type="button" disabled={busy} onClick={() => void handleAdvance()}>
                   {busy ? "Updating…" : game.phase === "question"
                     ? "Reveal answer results"

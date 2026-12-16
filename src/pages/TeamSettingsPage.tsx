@@ -288,6 +288,8 @@ export function TeamSettingsPage() {
           teamId={teamId}
           userId={user?.id ?? ""}
           canManage={canManageInvitations}
+          canAssign={canManageInvitations}
+          members={details.members}
         />
       )}
 

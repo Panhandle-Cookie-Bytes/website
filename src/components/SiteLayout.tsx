@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { ArrowRight, BookOpen, Gamepad2, LogOut, Menu, Settings, Shield, UserRound, Users, X } from "lucide-react";
+import { ArrowRight, BookOpen, LogOut, Menu, Radio, Settings, Shield, UserRound, Users, X } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
+import { useAppearance, type AppearancePreference } from "../contexts/AppearanceContext";
 import { ProfileAvatar } from "./ProfileAvatar";
 
 const APP_VERSION = "0:03:9";
 
 export function SiteLayout() {
   const { user, profile, isPlatformAdmin, signOut } = useAuth();
+  const { preference, setPreference } = useAppearance();
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [signOutError, setSignOutError] = useState<string | null>(null);
@@ -86,9 +88,11 @@ export function SiteLayout() {
             <NavLink to="/explore" onClick={closeMenu}>Explore quizzes</NavLink>
             <NavLink to="/leaderboards" onClick={closeMenu}>Leaderboards</NavLink>
             <NavLink to="/about" onClick={closeMenu}>About us</NavLink>
+            <NavLink className="button button-secondary nav-join" to="/games/join" onClick={closeMenu}>
+              Join a game
+            </NavLink>
             {(!user || user.is_anonymous) && (
               <>
-                <NavLink to="/games/join" onClick={closeMenu}>Join a game</NavLink>
                 {!user && (
                   <>
                     <NavLink to="/sign-in" onClick={closeMenu}>Sign in</NavLink>
@@ -129,10 +133,22 @@ export function SiteLayout() {
                   <nav className="account-menu-links" aria-label="Account">
                     <NavLink to="/profile" onClick={closeAccountMenu}><UserRound size={17} aria-hidden="true" /> Profile</NavLink>
                     <NavLink to="/quizzes" onClick={closeAccountMenu}><BookOpen size={17} aria-hidden="true" /> My quizzes</NavLink>
-                    <NavLink to="/games" onClick={closeAccountMenu}><Gamepad2 size={17} aria-hidden="true" /> Live games</NavLink>
+                    <NavLink to="/games" onClick={closeAccountMenu}><Radio size={17} aria-hidden="true" /> Host a quiz</NavLink>
                     <NavLink to="/teams" onClick={closeAccountMenu}><Users size={17} aria-hidden="true" /> My teams</NavLink>
                     {isPlatformAdmin && <NavLink to="/admin" onClick={closeAccountMenu}><Shield size={17} aria-hidden="true" /> Administration</NavLink>}
                     <span className="account-menu-divider" aria-hidden="true" />
+                    <label className="account-menu-appearance">
+                      <span>Appearance</span>
+                      <select
+                        aria-label="Appearance"
+                        value={preference}
+                        onChange={(event) => setPreference(event.target.value as AppearancePreference)}
+                      >
+                        <option value="system">Device default</option>
+                        <option value="light">Light</option>
+                        <option value="dark">Dark</option>
+                      </select>
+                    </label>
                     <NavLink to="/settings" onClick={closeAccountMenu}><Settings size={17} aria-hidden="true" /> Settings</NavLink>
                     <button className="account-menu-signout" type="button" onClick={() => void handleSignOut()}>
                       <LogOut size={17} aria-hidden="true" /> Sign out

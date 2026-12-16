@@ -59,8 +59,23 @@ In the Supabase project, open **SQL Editor** and run these files in order:
 22. [`supabase/migrations/20261212120000_phase16_database_architecture.sql`](./supabase/migrations/20261212120000_phase16_database_architecture.sql) — adds indexes for common foreign-key lookups and fails if RLS is disabled on any application table.
 23. [`supabase/migrations/20261213120000_phase17_admin_moderation.sql`](./supabase/migrations/20261213120000_phase17_admin_moderation.sql) — adds a separate platform-administrator registry, private quiz reports, audit tables, protected moderation functions, and safeguards against republishing removed quizzes.
 24. [`supabase/migrations/20261214120000_phase19_seasonal_content.sql`](./supabase/migrations/20261214120000_phase19_seasonal_content.sql) — adds optional creator-entered seasons and question source references, protected RPC access with RLS and HTTPS validation, and preserves season/citation data when duplicating quizzes.
+25. [`supabase/migrations/20261215100000_phase20_scoring_assignment_moderation.sql`](./supabase/migrations/20261215100000_phase20_scoring_assignment_moderation.sql) — adds 1,000/2,000/no-points quiz scoring, per-question live timers and host skipping, an eight-team account limit, student/coach team-owner classification, approved student quiz assignments and stats, individual assignment access, and heuristic public-quiz content screening.
+26. [`supabase/migrations/20261216100000_assignment_email_queue.sql`](./supabase/migrations/20261216100000_assignment_email_queue.sql) — adds private delivery tracking fields for the Google Apps Script assignment-email queue and marks pre-existing assignments as already handled.
 
 If earlier migrations have already been applied, run only the migrations you have not applied yet. Do not skip Phase 2; Phase 3 and Phase 4 depend on its team tables and access helpers.
+
+Before applying Phase 20, check for accounts already over the new limit:
+
+```sql
+select user_id, count(*) as team_count
+from public.team_members
+group by user_id
+having count(*) > 8;
+```
+
+The migration intentionally stops rather than deleting existing memberships if this query returns rows. Remove excess memberships deliberately in the SQL Editor, then rerun the migration.
+
+It also stops if an existing public quiz fails the new text screen. Unpublish it or remove the flagged text, then rerun the migration; existing team/private quizzes are not blocked by that screen.
 
 ### Database architecture
 
@@ -101,7 +116,16 @@ In **Authentication → Providers**, enable email/password and email confirmatio
 
 Email/password registration requires entering the same password twice. Password fields on sign-in, registration, reset, and account security screens include an eye control that reveals the password only while pressed.
 
-Deploy the account-deletion Edge Function with `supabase functions deploy delete-account`. Keep `SUPABASE_SERVICE_ROLE_KEY` available only to Supabase Edge Functions; never add it to frontend environment variables.
+Deploy the account-deletion Edge Function with `supabase functions deploy delete-account`. Keep `SUPABASE_SERVICE_ROLE_KEY` available only to trusted server-side code; never add it to frontend environment variables.
+
+Assignment notifications use Google Apps Script and the Google account that owns the script; no Resend account or Supabase CLI is needed. After applying the assignment-email queue migration above:
+
+1. Open [script.google.com](https://script.google.com), create a project, and paste in [`google-apps-script/assignment-email.gs`](./google-apps-script/assignment-email.gs).
+2. In **Project Settings → Script Properties**, add `SUPABASE_URL` (your project URL), `SUPABASE_SERVICE_ROLE_KEY` (from Supabase **Project Settings → API Keys**), and `SITE_URL` (your deployed website origin, for example `https://website-6r2.pages.dev`). Optionally set `EMAIL_SENDER_NAME`.
+3. In the Apps Script editor, select and run `installQuizAssignmentEmailTrigger` once. Approve the Google account permissions; the script then checks the assignment queue every five minutes and sends email from that Google account.
+4. Create a test assignment and check **Executions** in Apps Script if the recipient does not receive a message. Failed messages are retried after 15 minutes. Existing assignments are marked handled by the queue migration and are not emailed retroactively.
+
+The service-role key gives broad database access. Store it only in Script Properties, secure the Google account with two-step verification, and do not share the Apps Script project with untrusted editors (project editors can access its properties). Google Mail sending quotas apply. Public-quiz checks use database heuristics for common contact details, addresses, profanity, and insults; they are not comprehensive moderation and do not replace user reports or administrator review.
 
 Enable **Anonymous Sign-Ins** in Supabase Auth so guests can join a live room without a permanent account. Guest sessions are still authenticated Supabase sessions, which lets the database associate answers with a player and restore the player after a refresh. Guests can connect Google or GitHub from the final leaderboard; OAuth providers must be enabled and the site callback URL must be allowed.
 
@@ -164,7 +188,7 @@ Users can make their profile public or private independently of three opt-ins: p
 
 ### Settings and account deletion
 
-The Settings page lets users change their display name, username, verified email address, password, public-profile privacy controls, and local light/dark/system appearance. The appearance choices show palette previews: light mode uses the light palette, and dark mode uses the original brand palette. Dark mode is the default for devices without a saved preference. Notification preferences are stored per account, but notification delivery is not yet enabled. Email changes remain pending until the verification flow completes.
+The Settings page lets users change their display name, username, verified email address, password, public-profile privacy controls, and local light/dark/system appearance. The appearance choices show palette previews: light mode uses the light palette, and dark mode uses the original brand palette. System appearance follows the device preference by default. Notification preferences are stored per account, but notification delivery is not yet enabled. Email changes remain pending until the verification flow completes.
 
 Account deletion requires typing `DELETE`, confirming the action, transferring ownership of every team in Team Settings, and naming an active account to receive any quizzes the user created. The Supabase Edge Function validates the signed-in user and uses the service-role key only server-side. Auth credentials and email are deleted, any legacy email copy in `profiles` is cleared, the profile picture is removed, invitations created by the account are disabled, and retained quiz/game records are anonymized as “Deleted user” with public privacy options turned off. Required quiz-attempt and live-game history remains attached to the anonymized profile; current team memberships, favorites, and achievement progress are removed, while aggregate quiz ratings remain to preserve platform integrity. Quiz ownership is transferred before deletion. The database refuses deletion if team ownership or quiz succession requirements are unmet.
 
@@ -256,7 +280,7 @@ Correct answers are not readable through the normal quiz/question APIs or sent t
 
 1. Apply the Phase 15 migration after Phase 14 and deploy the `delete-account` Supabase Edge Function.
 2. Open `/settings`. Update the display name and username, request an email change, and confirm the email changes only after using the verification link. Change the password and verify the new credentials work.
-3. Confirm a device without a saved appearance preference starts in dark mode with the original brand palette. Switch between light, dark, and system appearance; verify the selected mode applies across navigation and pages and persists after reload, and system mode follows the device preference.
+3. Confirm a device without a saved appearance preference follows its system setting. Switch between light, dark, and system appearance; verify the selected mode applies across navigation and pages and persists after reload, and system mode follows the device preference.
 4. Change each notification preference and confirm it persists after reload. Notification delivery is not active in this release.
 5. Sign out from Settings and sign in again. Confirm the account and privacy controls remain available.
 6. Attempt account deletion while still owning a team; verify the request is refused and transfer ownership in the team’s settings. If the account owns quizzes, name an active successor; verify invalid or missing successors are rejected.
@@ -282,12 +306,21 @@ Correct answers are not readable through the normal quiz/question APIs or sent t
 
 ## Test phases 18–21
 
-1. Run `npm test`, `npm run typecheck`, and `npm run build`. The automated tests cover season and citation input normalization; they do not simulate Supabase authorization or scoring.
+1. Run `npm test`, `npm run typecheck`, and `npm run build`. The automated tests cover season/citation normalization and XLSX row validation; they do not simulate Supabase authorization or scoring.
 2. Apply the Phase 19 migration after Phase 17. Verify a quiz owner or authorized team editor can save a season and question citations, while an unrelated user cannot read draft/private citations or write citation rows directly. Verify published public quizzes expose only citation metadata, never correct answers.
 3. Edit, reorder, and duplicate a quiz with citations. Confirm citations remain attached to their intended question positions after saving and are copied to a duplicate. Try non-HTTPS links, oversized fields, six citations on one question, and references to nonexistent question positions; the save should fail without exposing direct table access.
 4. On phones and tablets, join a live quiz and verify answers and submit controls are touch-friendly, forms do not trigger automatic zoom, the content fits around device safe areas, and the host/player views remain usable. On a large display, verify the host question and answer choices are enlarged.
 5. Inspect the built site manifest and install prompt on supported browsers. Offline behavior is not implemented.
 6. With a configured Supabase project and separate test accounts, repeat the existing authentication, coach/student permissions, quiz creation and submission, live-game speed scoring, and unauthorized-access checks in Test Phases 3, 10, 15, and 16. Client unit tests do not replace these database-backed security checks.
+
+## Test Phase 22
+
+1. Check for accounts over eight team memberships, resolve any results deliberately, then apply the Phase 20 migration after Phase 19. Confirm future joins are rejected at the limit and team owners can be classified as students or coaches.
+2. Create and publish a quiz with standard, doubled, and no-point questions and allowed per-question timers. Confirm only one question can be doubled, at least one must award points, live answers score correctly, and the host can skip a question.
+3. Import a formatted `.xlsx` using the quiz editor popup. Verify four answer columns, correct-answer matching, optional timer/point defaults, replacing existing questions, and clear rejection of formulas, malformed rows, invalid values, and oversized files.
+4. As a coach, approve a student for quiz assignment. Assign a published quiz to a team student and confirm its notification email arrives; remove approval and verify the student can no longer assign. Confirm team-member stats show individual completion and score data only to the assigned learner and team coaches/owners.
+5. Apply the assignment-email queue migration and configure the Google Apps Script described above. Assign a test quiz and verify it arrives from the script owner’s Google account. Check Apps Script **Executions** and the assignment’s delivery fields if a message fails; it will be retried after 15 minutes.
+6. Try publishing public quiz titles, descriptions, tags, questions, and answers containing common profanity, contact details, or street addresses; confirm the database rejects them. Confirm team/private quiz content is not screened by this public-content rule. Screening is heuristic; retain the administrator report workflow.
 
 ## Test Phase 3
 

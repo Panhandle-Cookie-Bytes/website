@@ -125,6 +125,7 @@ export type Team = {
   logo_url: string | null;
   visibility: TeamVisibility;
   owner_id: string;
+  owner_role: "coach" | "student";
   created_at: string;
   updated_at: string;
 };
@@ -133,8 +134,26 @@ export type TeamMember = {
   team_id: string;
   user_id: string;
   role: TeamRole;
+  can_assign_quizzes: boolean;
   joined_at: string;
 };
+
+export interface TeamMemberAssignmentStats {
+  assignment_id: string;
+  quiz_id: string;
+  quiz_title: string;
+  program: string;
+  category: string;
+  due_at: string | null;
+  assigned_at: string;
+  assigned_to_user_id: string;
+  member_display_name: string;
+  attempt_count: number;
+  average_score: number | null;
+  best_score: number | null;
+  latest_score: number | null;
+  correct_answers: number;
+}
 
 export type TeamInvitation = {
   id: string;
@@ -163,6 +182,7 @@ export type TeamChanges = {
   program: Program;
   description: string;
   visibility: TeamVisibility;
+  owner_role: "coach" | "student";
 };
 
 export type QuizStatus = "draft" | "published";
@@ -1337,6 +1357,7 @@ export interface Database {
           _program: Program;
           _description: string;
           _visibility: TeamVisibility;
+          _owner_role: "coach" | "student";
         };
         Returns: string;
       };
@@ -1348,6 +1369,7 @@ export interface Database {
           _program: Program;
           _description: string;
           _visibility: TeamVisibility;
+          _owner_role: "coach" | "student";
         };
         Returns: undefined;
       };
@@ -1381,6 +1403,10 @@ export interface Database {
       };
       set_team_member_role: {
         Args: { _team_id: string; _user_id: string; _new_role: Exclude<TeamRole, "owner"> };
+        Returns: undefined;
+      };
+      set_team_member_quiz_assignment_approval: {
+        Args: { _team_id: string; _user_id: string; _approved: boolean };
         Returns: undefined;
       };
       remove_team_member: {
@@ -1533,6 +1559,18 @@ export interface Database {
         Args: { _team_id: string; _quiz_id: string; _due_at?: string | null };
         Returns: undefined;
       };
+      assign_quiz_to_member: {
+        Args: { _team_id: string; _quiz_id: string; _user_id: string; _due_at?: string | null };
+        Returns: string;
+      };
+      remove_quiz_member_assignment: {
+        Args: { _assignment_id: string };
+        Returns: undefined;
+      };
+      get_team_member_assignment_stats: {
+        Args: { _team_id: string };
+        Returns: TeamMemberAssignmentStats[];
+      };
       remove_quiz_assignment: {
         Args: { _team_id: string; _quiz_id: string };
         Returns: undefined;
@@ -1667,6 +1705,14 @@ export interface Database {
           _expired_only?: boolean;
         };
         Returns: boolean;
+      };
+      skip_live_game_question: {
+        Args: { _game_id: string; _expected_question_position: number };
+        Returns: boolean;
+      };
+      get_live_game_my_question_score: {
+        Args: { _game_id: string; _question_position: number };
+        Returns: number | null;
       };
       end_live_game: {
         Args: { _game_id: string };

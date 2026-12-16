@@ -100,6 +100,24 @@ export async function advanceLiveGame(
   return data;
 }
 
+export async function skipLiveGameQuestion(gameId: string, questionPosition: number): Promise<boolean> {
+  const { data, error } = await requireSupabase().rpc("skip_live_game_question", {
+    _game_id: gameId,
+    _expected_question_position: questionPosition,
+  });
+  if (error) throw error;
+  return data;
+}
+
+export async function getLiveGameMyQuestionScore(gameId: string, questionPosition: number): Promise<number | null> {
+  const { data, error } = await requireSupabase().rpc("get_live_game_my_question_score", {
+    _game_id: gameId,
+    _question_position: questionPosition,
+  });
+  if (error) throw error;
+  return data;
+}
+
 export async function cancelLiveGame(gameId: string): Promise<void> {
   const { error } = await requireSupabase().rpc("cancel_live_game", { _game_id: gameId });
   if (error) throw error;

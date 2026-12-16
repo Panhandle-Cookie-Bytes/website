@@ -20,6 +20,7 @@ export function TeamForm({ initialTeam, busy, submitLabel, onSubmit }: TeamFormP
       program: String(formData.get("program") ?? "FTC") as Program,
       description: String(formData.get("description") ?? "").trim(),
       visibility: String(formData.get("visibility") ?? "private") as TeamVisibility,
+      owner_role: String(formData.get("owner_role") ?? "coach") as "coach" | "student",
     });
   }
 
@@ -57,6 +58,13 @@ export function TeamForm({ initialTeam, busy, submitLabel, onSubmit }: TeamFormP
         <select name="visibility" defaultValue={initialTeam?.visibility ?? "private"}>
           <option value="private">Private — only team members can see it</option>
           <option value="public">Public — signed-in users can discover the team</option>
+        </select>
+      </label>
+      <label className="field">
+        <span>Team owner role</span>
+        <select name="owner_role" defaultValue={initialTeam?.owner_role ?? "coach"}>
+          <option value="coach">Coach</option>
+          <option value="student">Student</option>
         </select>
       </label>
       <button className="button button-primary" type="submit" disabled={busy}>
