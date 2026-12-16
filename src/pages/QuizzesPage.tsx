@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { ErrorDialog } from "../components/ErrorDialog";
+import { useSiteDialog } from "../components/SiteDialog";
 import { setQuizFavorite } from "../services/quizExplorerService";
 import {
   deleteQuiz,
@@ -49,6 +50,7 @@ function isTeamEditor(quiz: QuizListItem["quiz"], userId: string, teamsById: Map
 
 export function QuizzesPage() {
   const { user } = useAuth();
+  const { confirm } = useSiteDialog();
   const navigate = useNavigate();
   const [quizzes, setQuizzes] = useState<QuizListItem[]>([]);
   const [teams, setTeams] = useState<MyTeam[]>([]);
@@ -167,10 +169,12 @@ export function QuizzesPage() {
     }
   }
 
-  function confirmDelete(quiz: QuizListItem["quiz"]) {
-    if (!window.confirm(
-      `Delete "${quiz.title}"? This cannot be undone. Quizzes with attempt history, live-game history, or team assignments must be unpublished or unassigned instead.`,
-    )) return;
+  async function confirmDelete(quiz: QuizListItem["quiz"]) {
+    const confirmed = await confirm(
+      "By deleting this quiz, you are also deleting any past quiz history, team assignments, and/or live game results. Are you sure you want to delete?",
+      { title: "Delete quiz?", confirmLabel: "Yes", cancelLabel: "No", destructive: true },
+    );
+    if (!confirmed) return;
     void performAction(quiz.id, () => deleteQuiz(quiz.id), "Quiz deleted.");
   }
 

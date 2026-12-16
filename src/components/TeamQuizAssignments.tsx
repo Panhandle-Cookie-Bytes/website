@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, BookOpen, CalendarClock, Trash2 } from "lucide-react";
 import { ErrorDialog } from "./ErrorDialog";
+import { useSiteDialog } from "./SiteDialog";
 import {
   assignQuizToMember,
   listAssignableQuizzes,
@@ -32,6 +33,7 @@ function dueLabel(value: string | null) {
 }
 
 export function TeamQuizAssignments({ teamId, userId, canManage, canAssign, members }: TeamQuizAssignmentsProps) {
+  const { confirm } = useSiteDialog();
   const [assignments, setAssignments] = useState<TeamAssignedQuiz[]>([]);
   const [memberAssignments, setMemberAssignments] = useState<TeamMemberAssignmentStats[]>([]);
   const [availableQuizzes, setAvailableQuizzes] = useState<Quiz[]>([]);
@@ -109,7 +111,12 @@ export function TeamQuizAssignments({ teamId, userId, canManage, canAssign, memb
   }
 
   async function handleRemove(quizId: string, title: string) {
-    if (!window.confirm(`Remove "${title}" from this team’s assigned quizzes? Existing quiz attempts are not deleted.`)) return;
+    if (!await confirm(`Remove "${title}" from this team’s assigned quizzes? Existing quiz attempts are not deleted.`, {
+      title: "Remove team assignment?",
+      confirmLabel: "Remove",
+      cancelLabel: "Cancel",
+      destructive: true,
+    })) return;
     setBusy(true);
     setError(null);
     try {
@@ -123,7 +130,12 @@ export function TeamQuizAssignments({ teamId, userId, canManage, canAssign, memb
   }
 
   async function handleRemoveMemberAssignment(assignmentId: string) {
-    if (!window.confirm("Remove this assigned quiz? Completed attempts will remain in the team’s history.")) return;
+    if (!await confirm("Remove this assigned quiz? Completed attempts will remain in the team’s history.", {
+      title: "Remove assigned quiz?",
+      confirmLabel: "Remove",
+      cancelLabel: "Cancel",
+      destructive: true,
+    })) return;
     setBusy(true);
     setError(null);
     try {

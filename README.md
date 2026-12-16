@@ -64,10 +64,13 @@ In the Supabase project, open **SQL Editor** and run these files in order:
 27. [`supabase/migrations/20261216110000_team_column_select_permissions.sql`](./supabase/migrations/20261216110000_team_column_select_permissions.sql) — grants authenticated team members column-level read access to the Phase 20 owner-role and assignment-approval fields; existing row-level security still applies.
 28. [`supabase/migrations/20261216120000_quiz_point_value_adapter_fix.sql`](./supabase/migrations/20261216120000_quiz_point_value_adapter_fix.sql) — repairs quiz question saves on databases where Phase 20 is already applied by adapting 1,000-point values for the legacy replacement function.
 29. [`supabase/migrations/20261216130000_delete_quiz_live_game_guard.sql`](./supabase/migrations/20261216130000_delete_quiz_live_game_guard.sql) — reports a clear reason when a quiz cannot be deleted because live-game history still references it.
+30. [`supabase/migrations/20261216140000_quiz_delete_history_cleanup.sql`](./supabase/migrations/20261216140000_quiz_delete_history_cleanup.sql) — allows quiz creators to delete a quiz and its quiz attempts, team assignments, live games, and associated results together.
 
 If earlier migrations have already been applied, run only the migrations you have not applied yet. Do not skip Phase 2; Phase 3 and Phase 4 depend on its team tables and access helpers.
 
 If Phase 20 has already been applied and saving a quiz fails, run the quiz point-value adapter fix migration above in the Supabase SQL Editor. Editing or rerunning the historical Phase 20 migration will not update an already-applied database.
+
+To delete quizzes together with their attempt history, team assignments, and live-game results, apply the quiz deletion history cleanup migration above. It replaces the earlier live-game deletion guard.
 
 Before applying Phase 20, check for accounts already over the new limit:
 

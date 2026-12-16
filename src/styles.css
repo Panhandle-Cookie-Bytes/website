@@ -799,6 +799,12 @@ p { color: var(--muted); }
 .error-dialog-heading h2 { flex: 1; margin: 0; font-size: 19px; }
 .error-dialog-icon { display: grid; width: 36px; height: 36px; flex: 0 0 auto; place-items: center; border-radius: 50%; color: var(--danger); background: rgba(157, 57, 61, 0.15); }
 .error-dialog > p { margin: 17px 0 21px; color: var(--soft); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.site-dialog-backdrop { position: fixed; z-index: 110; inset: 0; display: grid; place-items: center; padding: 18px; background: rgba(3, 18, 23, 0.72); }
+.site-dialog { width: min(100%, 500px); padding: 23px; }
+.site-dialog h2 { margin: 0; font-size: 21px; }
+.site-dialog > p { margin: 14px 0 20px; color: var(--soft); font-size: 13px; line-height: 1.6; overflow-wrap: anywhere; }
+.site-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 9px; }
+.site-dialog-input { flex-basis: 100%; margin-bottom: 5px; }
 .quiz-import-rules { display: grid; gap: 9px; margin: 18px 0; padding: 15px; border: 1px solid var(--line); border-radius: 9px; color: var(--soft); background: rgba(var(--ink-rgb), 0.22); font-size: 12px; line-height: 1.55; }
 .quiz-import-rules code { display: block; padding: 8px; border-radius: 6px; color: var(--white); background: rgba(var(--text-rgb), 0.07); font: 11px/1.5 ui-monospace, monospace; }
 .quiz-import-file { position: relative; overflow: hidden; }

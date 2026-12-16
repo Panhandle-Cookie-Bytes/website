@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Activity, ArrowLeft, ArrowRight, BookOpen, GraduationCap, Settings, Shield, Trophy, Users } from "lucide-react";
 import { ErrorDialog } from "../components/ErrorDialog";
+import { useSiteDialog } from "../components/SiteDialog";
 import { TeamQuizAssignments } from "../components/TeamQuizAssignments";
 import { useAuth } from "../contexts/AuthContext";
 import {
@@ -27,6 +28,7 @@ function roleLabel(role: TeamRole) {
 export function TeamDashboardPage() {
   const { teamId = "" } = useParams();
   const { user } = useAuth();
+  const { confirm } = useSiteDialog();
   const navigate = useNavigate();
   const [details, setDetails] = useState<TeamDetails | null>(null);
   const [stats, setStats] = useState<TeamDashboardStats | null>(null);
@@ -110,7 +112,12 @@ export function TeamDashboardPage() {
 
   async function handleRemove(memberId: string) {
     const member = details?.members.find(({ user_id }) => user_id === memberId);
-    if (!member || !window.confirm(`Remove ${member.profile?.display_name ?? "this member"} from the team?`)) return;
+    if (!member || !await confirm(`Remove ${member.profile?.display_name ?? "this member"} from the team?`, {
+      title: "Remove team member?",
+      confirmLabel: "Remove",
+      cancelLabel: "Cancel",
+      destructive: true,
+    })) return;
     setBusyMember(memberId);
     setError(null);
     try {
@@ -124,7 +131,12 @@ export function TeamDashboardPage() {
   }
 
   async function handleLeave() {
-    if (!window.confirm("Leave this team? You’ll need a new invitation to rejoin.")) return;
+    if (!await confirm("Leave this team? You’ll need a new invitation to rejoin.", {
+      title: "Leave team?",
+      confirmLabel: "Leave team",
+      cancelLabel: "Stay",
+      destructive: true,
+    })) return;
     setError(null);
     try {
       await leaveTeam(teamId);

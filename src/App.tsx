@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, Link } from "react-router-dom";
 import { AuthProvider } from "./contexts/AuthContext";
 import { RouteGuard } from "./components/RouteGuard";
 import { ErrorDialogProvider } from "./components/ErrorDialog";
+import { SiteDialogProvider } from "./components/SiteDialog";
 import { SiteLayout } from "./components/SiteLayout";
 
 const AuthPage = lazy(() => import("./pages/AuthPage").then(({ AuthPage: page }) => ({ default: page })));
@@ -181,7 +182,9 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <ErrorDialogProvider>
-          <AppRoutes />
+          <SiteDialogProvider>
+            <AppRoutes />
+          </SiteDialogProvider>
         </ErrorDialogProvider>
       </AuthProvider>
     </BrowserRouter>

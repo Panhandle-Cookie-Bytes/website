@@ -4,6 +4,7 @@ import { Award, Camera, Check, ExternalLink, LockKeyhole, Monitor, Moon, Save, S
 import { getMyAchievementProgress } from "../services/achievementService";
 import { AchievementGrid } from "../components/AchievementGrid";
 import { ErrorDialog } from "../components/ErrorDialog";
+import { useSiteDialog } from "../components/SiteDialog";
 import { PasswordField } from "../components/PasswordField";
 import { ProfileAvatar } from "../components/ProfileAvatar";
 import { useAppearance, type AppearancePreference } from "../contexts/AppearanceContext";
@@ -22,6 +23,7 @@ const defaultNotificationPreferences: NotificationPreferences = {
 
 export function ProfilePage() {
   const { user, profile, profileLoading, profileError, refreshProfile, signOut } = useAuth();
+  const { confirm } = useSiteDialog();
   const { preference, setPreference } = useAppearance();
   const navigate = useNavigate();
   const [saving, setSaving] = useState(false);
@@ -206,7 +208,12 @@ export function ProfilePage() {
 
   async function handleAvatarRemove() {
     if (!profile?.avatar_url) return;
-    if (!window.confirm("Remove your profile picture?")) return;
+    if (!await confirm("Remove your profile picture?", {
+      title: "Remove profile picture?",
+      confirmLabel: "Remove",
+      cancelLabel: "Cancel",
+      destructive: true,
+    })) return;
     setAvatarBusy(true);
     setMessage(null);
     try {
@@ -338,7 +345,12 @@ export function ProfilePage() {
       setAccountMessage("Type DELETE exactly to confirm account deletion.");
       return;
     }
-    if (!window.confirm("Delete your account and anonymize its retained history? This cannot be undone.")) return;
+    if (!await confirm("Delete your account and anonymize its retained history? This cannot be undone.", {
+      title: "Delete account?",
+      confirmLabel: "Delete account",
+      cancelLabel: "Cancel",
+      destructive: true,
+    })) return;
 
     setAccountBusy(true);
     try {

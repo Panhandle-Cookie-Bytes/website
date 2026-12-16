@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } fr
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Camera, Copy, KeyRound, Shield, Trash2 } from "lucide-react";
 import { ErrorDialog } from "../components/ErrorDialog";
+import { useSiteDialog } from "../components/SiteDialog";
 import { TeamForm } from "../components/TeamForm";
 import { TeamQuizAssignments } from "../components/TeamQuizAssignments";
 import { useAuth } from "../contexts/AuthContext";
@@ -35,6 +36,7 @@ export function TeamSettingsPage() {
   const { teamId = "" } = useParams();
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { confirm } = useSiteDialog();
   const [details, setDetails] = useState<TeamDetails | null>(null);
   const [invitations, setInvitations] = useState<TeamInvitation[]>([]);
   const [code, setCode] = useState<string | null>(null);
@@ -105,7 +107,12 @@ export function TeamSettingsPage() {
   }
 
   async function handleLogoRemove() {
-    if (!details?.team.logo_url || !window.confirm("Remove this team logo?")) return;
+    if (!details?.team.logo_url || !await confirm("Remove this team logo?", {
+      title: "Remove team logo?",
+      confirmLabel: "Remove",
+      cancelLabel: "Cancel",
+      destructive: true,
+    })) return;
     setLogoBusy(true);
     setError(null);
     setMessage(null);
@@ -154,7 +161,12 @@ export function TeamSettingsPage() {
   }
 
   async function handleDisable(invitation: TeamInvitation) {
-    if (!window.confirm("Disable this invitation? Anyone with its link will no longer be able to join.")) return;
+    if (!await confirm("Disable this invitation? Anyone with its link will no longer be able to join.", {
+      title: "Disable invitation?",
+      confirmLabel: "Disable",
+      cancelLabel: "Cancel",
+      destructive: true,
+    })) return;
     setBusy(true);
     setError(null);
     setMessage(null);
@@ -174,7 +186,11 @@ export function TeamSettingsPage() {
     event.preventDefault();
     const newOwnerId = String(new FormData(event.currentTarget).get("newOwner") ?? "");
     const newOwnerName = details?.members.find(({ user_id }) => user_id === newOwnerId)?.profile?.display_name;
-    if (!newOwnerId || !window.confirm(`Transfer team ownership to ${newOwnerName ?? "this member"}? You will become a coach.`)) return;
+    if (!newOwnerId || !await confirm(`Transfer team ownership to ${newOwnerName ?? "this member"}? You will become a coach.`, {
+      title: "Transfer team ownership?",
+      confirmLabel: "Transfer",
+      cancelLabel: "Cancel",
+    })) return;
     setBusy(true);
     setError(null);
     setMessage(null);
@@ -191,7 +207,12 @@ export function TeamSettingsPage() {
 
   async function handleDeleteTeam() {
     const teamName = details?.team.name ?? "this team";
-    if (!window.confirm(`Permanently delete ${teamName}? Members and invitations will also be removed. This cannot be undone.`)) return;
+    if (!await confirm(`Permanently delete ${teamName}? Members and invitations will also be removed. This cannot be undone.`, {
+      title: "Delete team?",
+      confirmLabel: "Delete",
+      cancelLabel: "Cancel",
+      destructive: true,
+    })) return;
     setBusy(true);
     setError(null);
     try {

@@ -13,6 +13,7 @@ import {
   Users,
 } from "lucide-react";
 import { ErrorDialog } from "../components/ErrorDialog";
+import { useSiteDialog } from "../components/SiteDialog";
 import { useAuth } from "../contexts/AuthContext";
 import {
   getPlatformAdminStats,
@@ -74,6 +75,7 @@ function StatCard({ icon, label, value }: { icon: ReactNode; label: string; valu
 
 export function PlatformAdminPage() {
   const { isPlatformAdmin, platformAdminLoading, platformAdminError } = useAuth();
+  const { confirm: showConfirm, prompt: showPrompt } = useSiteDialog();
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
   const [search, setSearch] = useState("");
   const [appliedSearch, setAppliedSearch] = useState("");
@@ -151,19 +153,28 @@ export function PlatformAdminPage() {
 
   async function handleAccountAction(account: PlatformAdminUser) {
     const action = isSuspended(account) ? "reinstate" : "suspend";
-    const prompt = action === "suspend"
+    const promptMessage = action === "suspend"
       ? `Enter a reason to suspend ${account.email ?? account.display_name ?? "this account"}.`
       : `Enter a reason to reinstate ${account.email ?? account.display_name ?? "this account"}.`;
-    const reason = window.prompt(prompt);
+    const reason = await showPrompt(promptMessage, {
+      title: action === "suspend" ? "Suspend account" : "Reinstate account",
+      confirmLabel: "Continue",
+    });
     if (reason === null) return;
     if (reason.trim().length < 5) {
       setActionError("Provide a reason of at least five characters.");
       return;
     }
-    if (!window.confirm(
+    if (!await showConfirm(
       action === "suspend"
         ? "Suspend this account until a platform administrator reinstates it?"
         : "Reinstate this account?",
+      {
+        title: action === "suspend" ? "Confirm account suspension" : "Confirm account reinstatement",
+        confirmLabel: action === "suspend" ? "Suspend" : "Reinstate",
+        cancelLabel: "Cancel",
+        destructive: action === "suspend",
+      },
     )) return;
 
     setBusyId(account.user_id);
@@ -181,14 +192,23 @@ export function PlatformAdminPage() {
   }
 
   async function handleRemoveQuiz(quiz: PlatformAdminQuiz) {
-    const reason = window.prompt(`Why are you removing “${quiz.title}” from public access?`);
+    const reason = await showPrompt(`Why are you removing “${quiz.title}” from public access?`, {
+      title: "Moderate public quiz",
+      confirmLabel: "Continue",
+    });
     if (reason === null) return;
     if (reason.trim().length < 5) {
       setActionError("Provide a moderation reason of at least five characters.");
       return;
     }
-    if (!window.confirm(
+    if (!await showConfirm(
       "Remove this quiz from public access? It will become a private draft, active team assignments will be removed, and attempt history will be retained.",
+      {
+        title: "Remove quiz from public access?",
+        confirmLabel: "Remove quiz",
+        cancelLabel: "Cancel",
+        destructive: true,
+      },
     )) return;
 
     setBusyId(quiz.quiz_id);
@@ -206,8 +226,9 @@ export function PlatformAdminPage() {
   }
 
   async function handleRestoreQuiz(quiz: PlatformAdminQuiz) {
-    if (!window.confirm(
+    if (!await showConfirm(
       `Restore “${quiz.title}” to its creator’s private drafts? It will remain unpublished until the creator publishes it.`,
+      { title: "Restore quiz?", confirmLabel: "Restore", cancelLabel: "Cancel" },
     )) return;
 
     setBusyId(quiz.quiz_id);
@@ -230,7 +251,10 @@ export function PlatformAdminPage() {
   ) {
     let resolutionNote = "";
     if (status === "resolved" || status === "dismissed") {
-      const input = window.prompt("Add an optional resolution note for the audit record.");
+      const input = await showPrompt("Add an optional resolution note for the audit record.", {
+        title: "Resolution note",
+        confirmLabel: "Save note",
+      });
       if (input === null) return;
       resolutionNote = input;
     }

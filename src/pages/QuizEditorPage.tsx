@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { ErrorDialog } from "../components/ErrorDialog";
+import { useSiteDialog } from "../components/SiteDialog";
 import { FIRST_TOPIC_SUGGESTIONS, QUIZ_CATEGORIES, QUIZ_DIFFICULTIES } from "../content/quizTaxonomy";
 import { createQuiz, getQuizEditor, updateQuiz, type QuizChanges } from "../services/quizService";
 import { getQuizMediaUrls, uploadQuizImage } from "../services/quizMediaService";
@@ -96,6 +97,7 @@ function isSingleAnswerType(type: QuizQuestionType): boolean {
 export function QuizEditorPage() {
   const { quizId } = useParams();
   const isEditing = Boolean(quizId);
+  const { confirm } = useSiteDialog();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState<QuizChanges>(makeInitialForm);
@@ -297,8 +299,13 @@ export function QuizEditorPage() {
     }
   }
 
-  function handleCancel() {
-    if (hasUnsavedChanges && !window.confirm("Discard your unsaved quiz changes?")) return;
+  async function handleCancel() {
+    if (hasUnsavedChanges && !await confirm("Discard your unsaved quiz changes?", {
+      title: "Discard changes?",
+      confirmLabel: "Discard",
+      cancelLabel: "Keep editing",
+      destructive: true,
+    })) return;
     navigate("/quizzes");
   }
 
