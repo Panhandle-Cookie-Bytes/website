@@ -5,6 +5,7 @@ import { useAuth } from "../contexts/AuthContext";
 import { createLiveGame } from "../services/liveGameService";
 import { listAccessibleQuizzes, type QuizListItem } from "../services/quizService";
 import { canCreateQuizzes } from "../services/teamService";
+import { getErrorMessage, loadNamedSection } from "../utils/errorMessage";
 
 export function GameCenterPage() {
   const { user } = useAuth();
@@ -31,23 +32,21 @@ export function GameCenterPage() {
     setCanCreate(false);
     setPermissionLoading(true);
     setPermissionError(null);
-    void listAccessibleQuizzes(user.id).then((items) => {
+    void loadNamedSection("Quiz data", () => listAccessibleQuizzes(user.id)).then((items) => {
       if (active) {
         const published = items.filter(({ quiz }) => quiz.status === "published");
         setQuizzes(published);
         setSelectedQuizId(published[0]?.quiz.id ?? "");
       }
     }).catch((loadError: unknown) => {
-      if (active) setError(loadError instanceof Error ? loadError.message : "Could not load your quizzes.");
+      if (active) setError(`Could not load your quizzes: ${getErrorMessage(loadError, "request failed")}`);
     }).finally(() => {
       if (active) setLoading(false);
     });
     void canCreateQuizzes().then((allowed) => {
       if (active) setCanCreate(allowed);
     }).catch((permissionLoadError: unknown) => {
-      if (active) setPermissionError(permissionLoadError instanceof Error
-        ? permissionLoadError.message
-        : "Could not check quiz-creation permission.");
+      if (active) setPermissionError(getErrorMessage(permissionLoadError, "Could not check quiz-creation permission."));
     }).finally(() => {
       if (active) setPermissionLoading(false);
     });

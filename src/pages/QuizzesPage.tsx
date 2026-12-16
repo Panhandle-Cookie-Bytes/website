@@ -27,6 +27,7 @@ import {
   type QuizManagementStats,
 } from "../services/quizService";
 import { canCreateQuizzes, listMyTeams, type MyTeam } from "../services/teamService";
+import { getErrorMessage, loadNamedSection } from "../utils/errorMessage";
 import type { QuizStatus } from "../types/database";
 
 type QuizManagementTab = "created" | "team" | "favorites" | "drafts";
@@ -77,15 +78,15 @@ export function QuizzesPage() {
     if (showLoading) setPermissionLoading(true);
     try {
       const [nextQuizzes, nextTeams, nextFavorites] = await Promise.all([
-        listAccessibleQuizzes(userId),
-        listMyTeams(userId),
-        listFavoriteQuizzes(),
+        loadNamedSection("Quiz data", () => listAccessibleQuizzes(userId)),
+        loadNamedSection("Team data", () => listMyTeams(userId)),
+        loadNamedSection("Favorite quizzes", () => listFavoriteQuizzes()),
       ]);
       setQuizzes(nextQuizzes);
       setTeams(nextTeams);
       setFavorites(nextFavorites);
     } catch (loadError: unknown) {
-      setError(loadError instanceof Error ? loadError.message : "Could not load your quizzes.");
+      setError(`Could not load your quizzes: ${getErrorMessage(loadError, "request failed")}`);
     } finally {
       if (showLoading) setLoading(false);
     }
