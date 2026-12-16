@@ -9,6 +9,7 @@ import {
   Trophy,
   UsersRound,
 } from "lucide-react";
+import { ErrorDialog } from "../components/ErrorDialog";
 import { ProfileAvatar } from "../components/ProfileAvatar";
 import { useAuth } from "../contexts/AuthContext";
 import {
@@ -314,9 +315,9 @@ export function LeaderboardPage() {
       {scope === "quiz" && selectedQuiz && (
         <p className="leaderboard-privacy-note"><Target size={15} aria-hidden="true" /> Scores are shown only for this public quiz and only for players who opted in to public leaderboards.</p>
       )}
-      {scope === "quiz" && quizMetadataError && <p className="notice notice-error" role="alert">{quizMetadataError}</p>}
-      {scope === "teams" && teamMode === "members" && teamMetadataError && <p className="notice notice-error" role="alert">{teamMetadataError}</p>}
-      {error && <p className="notice notice-error" role="alert">{error}</p>}
+      {scope === "quiz" && quizMetadataError && <ErrorDialog message={quizMetadataError} />}
+      {scope === "teams" && teamMode === "members" && teamMetadataError && <ErrorDialog message={teamMetadataError} />}
+      {error && <ErrorDialog message={error} />}
 
       {scope === "teams" && teamMode === "members" && !isRegisteredUser ? (
         <div className="panel leaderboard-empty">

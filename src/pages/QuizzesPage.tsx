@@ -15,6 +15,7 @@ import {
   Users,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
+import { ErrorDialog } from "../components/ErrorDialog";
 import { setQuizFavorite } from "../services/quizExplorerService";
 import {
   deleteQuiz,
@@ -229,16 +230,14 @@ export function QuizzesPage() {
         )}
       </header>
 
-      {error && <p className="notice notice-error" role="alert">{error}</p>}
-      {permissionError && <p className="notice notice-error" role="alert">Quiz-creation access couldn’t be checked: {permissionError}</p>}
+      {error && <ErrorDialog message={error} />}
+      {permissionError && <ErrorDialog message={`Quiz-creation access couldn’t be checked: ${permissionError}`} />}
       {!permissionLoading && !canCreate && !permissionError && (
         <p className="home-permission-note">Sign in with a personal account to create quizzes.</p>
       )}
-      {feedback && (
-        <p className={`notice ${feedback.error ? "notice-error" : "notice-success"}`} role={feedback.error ? "alert" : "status"}>
-          {feedback.message}
-        </p>
-      )}
+      {feedback?.error
+        ? <ErrorDialog message={feedback.message} />
+        : feedback && <p className="notice notice-success" role="status">{feedback.message}</p>}
 
       <div className="quiz-management-tabs" role="tablist" aria-label="My quizzes">
         {tabOrder.map((tab) => (
@@ -432,7 +431,7 @@ export function QuizzesPage() {
                     {statsLoading ? (
                       <p role="status">Loading statistics…</p>
                     ) : statsError ? (
-                      <p className="notice notice-error" role="alert">{statsError}</p>
+                      <ErrorDialog message={statsError} />
                     ) : selectedStats ? (
                       <>
                         <span><strong>{selectedStats.attempt_count}</strong> attempts</span>

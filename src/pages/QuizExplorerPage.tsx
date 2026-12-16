@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, BookOpen, Clock3, Search, Star, Users } from "lucide-react";
+import { ErrorDialog } from "../components/ErrorDialog";
 import { QUIZ_CATEGORIES, QUIZ_DIFFICULTIES } from "../content/quizTaxonomy";
 import { listPublicQuizzes, type QuizExplorerSort } from "../services/quizExplorerService";
 import type { Program, QuizDifficulty, QuizExplorerRow } from "../types/database";
@@ -123,7 +124,7 @@ export function QuizExplorerPage() {
         </label>
       </div>
 
-      {error && <p className="notice notice-error" role="alert">Public quizzes couldn’t load: {error}</p>}
+      {error && <ErrorDialog message={`Public quizzes couldn’t load: ${error}`} />}
       <div className="quiz-explorer-results-bar">
         <span>{loading && page === 0 ? "Searching public quizzes…" : `${quizzes.length}${hasMore ? "+" : ""} public ${quizzes.length === 1 ? "quiz" : "quizzes"}`}</span>
         <span>Only published public quizzes appear here.</span>

@@ -15,6 +15,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
+import { ErrorDialog } from "../components/ErrorDialog";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase } from "../lib/supabase";
 import {
@@ -316,7 +317,7 @@ export function LiveGamePage() {
   if (!game) {
     return (
       <section className="account-page game-room-page">
-        <p className="notice notice-error" role="alert">{error ?? "This game is unavailable."}</p>
+        <ErrorDialog message={error ?? "This game is unavailable."} />
         <Link className="button button-secondary" to="/games/join"><ArrowLeft size={16} aria-hidden="true" /> Join a game</Link>
       </section>
     );
@@ -349,7 +350,7 @@ export function LiveGamePage() {
         </div>
       </header>
 
-      {error && <p className="notice notice-error" role="alert">{error}</p>}
+      {error && <ErrorDialog message={error} />}
       {realtimeError && <p className="notice game-realtime-notice" role="status">{realtimeError}</p>}
       {!isHost && ownPlayer && (
         <div className="game-player-hud" aria-label="Your game status">
@@ -462,7 +463,7 @@ export function LiveGamePage() {
                     );
                   })}
                 </div>
-                {!ownPlayer && !isHost && <p className="notice notice-error">You’re not registered as a player in this room.</p>}
+                {!ownPlayer && !isHost && <ErrorDialog message="You’re not registered as a player in this room." />}
                 {isMultiSelect && !isHost && !ownAnswerSubmitted && (
                   <button
                     className="button button-primary game-submit-answer"

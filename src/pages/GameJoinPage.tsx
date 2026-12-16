@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, Gamepad2 } from "lucide-react";
+import { ErrorDialog } from "../components/ErrorDialog";
 import { useAuth } from "../contexts/AuthContext";
 import { supabase, supabaseConfigError } from "../lib/supabase";
 import { joinLiveGame } from "../services/liveGameService";
@@ -54,8 +55,8 @@ export function GameJoinPage() {
         <span className="eyebrow"><span className="eyebrow-mark" /> Play together</span>
         <h1>Join a live quiz</h1>
         <p>Enter the six-character PIN shown by your host. No account is needed to play.</p>
-        {supabaseConfigError && <p className="notice notice-error" role="alert">{supabaseConfigError}</p>}
-        {error && <p className="notice notice-error" role="alert">{error}</p>}
+        {supabaseConfigError && <ErrorDialog message={supabaseConfigError} />}
+        {error && <ErrorDialog message={error} />}
         <form className="game-join-form" onSubmit={(event) => void handleSubmit(event)}>
           <label className="field-label" htmlFor="game-code">Game PIN</label>
           <input

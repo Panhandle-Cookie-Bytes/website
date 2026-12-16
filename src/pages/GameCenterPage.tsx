@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, Gamepad2, Radio, Timer, UsersRound } from "lucide-react";
+import { ErrorDialog } from "../components/ErrorDialog";
 import { useAuth } from "../contexts/AuthContext";
 import { createLiveGame } from "../services/liveGameService";
 import { listAccessibleQuizzes, type QuizListItem } from "../services/quizService";
@@ -79,8 +80,8 @@ export function GameCenterPage() {
         <p>Host a published quiz for your team or open the guest join page to enter a room code.</p>
       </header>
 
-      {error && <p className="notice notice-error" role="alert">{error}</p>}
-      {permissionError && <p className="notice notice-error" role="alert">Quiz-creation access couldn’t be checked: {permissionError}</p>}
+      {error && <ErrorDialog message={error} />}
+      {permissionError && <ErrorDialog message={`Quiz-creation access couldn’t be checked: ${permissionError}`} />}
 
       <div className="game-center-grid">
         {user?.is_anonymous ? (

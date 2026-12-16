@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { Github, Mail } from "lucide-react";
+import { ErrorDialog } from "../components/ErrorDialog";
 import { PasswordField } from "../components/PasswordField";
 import { resendSignupConfirmation, signIn, signInWithProvider, signUp } from "../services/authService";
 import { supabase, supabaseConfigError } from "../lib/supabase";
@@ -126,8 +127,9 @@ export function AuthPage({ mode }: AuthPageProps) {
           <p>{isSignUp ? "A few details and you’re ready to go." : "Use the email and password linked to your account."}</p>
         </div>
 
-        {supabaseConfigError && <p className="notice notice-error" role="alert">{supabaseConfigError}</p>}
-        {message && <p className={`notice notice-${messageKind}`} role={messageKind === "error" ? "alert" : "status"}>{message}</p>}
+        {supabaseConfigError && <ErrorDialog message={supabaseConfigError} />}
+        {message && messageKind === "error" && <ErrorDialog message={message} />}
+        {message && messageKind === "success" && <p className="notice notice-success" role="status">{message}</p>}
         {resendEmail && (
           <button className="text-button resend-button" type="button" disabled={busy || !supabase} onClick={() => void handleResend()}>
             Resend verification email

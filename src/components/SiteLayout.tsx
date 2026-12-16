@@ -3,9 +3,10 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-do
 import { ArrowRight, BookOpen, LogOut, Menu, Radio, Settings, Shield, UserRound, Users, X } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { useAppearance, type AppearancePreference } from "../contexts/AppearanceContext";
+import { ErrorDialog } from "./ErrorDialog";
 import { ProfileAvatar } from "./ProfileAvatar";
 
-const APP_VERSION = "0:03:9";
+const APP_VERSION = "0:03:10";
 
 export function SiteLayout() {
   const { user, profile, isPlatformAdmin, signOut } = useAuth();
@@ -160,11 +161,7 @@ export function SiteLayout() {
           )}
         </div>
       </header>
-      {signOutError && (
-        <div className="global-error" role="alert">
-          <div className="container-narrow">{signOutError}</div>
-        </div>
-      )}
+      {signOutError && <ErrorDialog message={signOutError} />}
       <main id="main-content" tabIndex={-1}>
         <Outlet />
       </main>

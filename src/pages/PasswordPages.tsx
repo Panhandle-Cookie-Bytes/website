@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
+import { ErrorDialog } from "../components/ErrorDialog";
 import { PasswordField } from "../components/PasswordField";
 import { sendPasswordReset } from "../services/authService";
 import { supabase, supabaseConfigError, requireSupabase } from "../lib/supabase";
@@ -37,8 +38,9 @@ export function ForgotPasswordPage() {
       </div>
       <div className="auth-card">
         <div className="auth-card-heading"><span className="eyebrow">Reset password</span><h2>Check your inbox</h2><p>Enter the email address you used to create your account.</p></div>
-        {supabaseConfigError && <p className="notice notice-error" role="alert">{supabaseConfigError}</p>}
-        {message && <p className={`notice notice-${isError ? "error" : "success"}`} role={isError ? "alert" : "status"}>{message}</p>}
+        {supabaseConfigError && <ErrorDialog message={supabaseConfigError} />}
+        {message && isError && <ErrorDialog message={message} />}
+        {message && !isError && <p className="notice notice-success" role="status">{message}</p>}
         <form className="form-stack" onSubmit={(event) => void handleSubmit(event)}>
           <label className="field"><span>Email address</span><input name="email" type="email" autoComplete="email" required /></label>
           <button className="button button-primary button-wide" type="submit" disabled={busy || !supabase}>
@@ -103,8 +105,9 @@ export function ResetPasswordPage() {
       <div className="auth-aside"><span className="eyebrow"><span className="eyebrow-mark" /> Secure your account</span><h1>A fresh start,<br /><span>one step away.</span></h1><p>Choose a new password you don’t use for another account.</p></div>
       <div className="auth-card">
         <div className="auth-card-heading"><span className="eyebrow">New password</span><h2>Choose a password</h2><p>Use at least 8 characters.</p></div>
-        {supabaseConfigError && <p className="notice notice-error" role="alert">{supabaseConfigError}</p>}
-        {message && <p className={`notice notice-${isError ? "error" : "success"}`} role={isError ? "alert" : "status"}>{message}</p>}
+        {supabaseConfigError && <ErrorDialog message={supabaseConfigError} />}
+        {message && isError && <ErrorDialog message={message} />}
+        {message && !isError && <p className="notice notice-success" role="status">{message}</p>}
         <form className="form-stack" onSubmit={(event) => void handleSubmit(event)}>
           <PasswordField name="password" label="New password" autoComplete="new-password" minLength={8} required />
           <PasswordField name="confirmPassword" label="Confirm new password" autoComplete="new-password" minLength={8} required />

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type ChangeEvent, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, Camera, Copy, KeyRound, Shield, Trash2 } from "lucide-react";
+import { ErrorDialog } from "../components/ErrorDialog";
 import { TeamForm } from "../components/TeamForm";
 import { TeamQuizAssignments } from "../components/TeamQuizAssignments";
 import { useAuth } from "../contexts/AuthContext";
@@ -208,7 +209,7 @@ export function TeamSettingsPage() {
       <section className="message-page">
         <span className="eyebrow"><span className="eyebrow-mark" /> Team unavailable</span>
         <h1>We can’t open these settings.</h1>
-        <p role="alert">{error ?? "You may no longer be a member of this team."}</p>
+        <ErrorDialog message={error ?? "You may no longer be a member of this team."} />
         <Link className="button button-primary" to="/teams">Back to my teams</Link>
       </section>
     );
@@ -234,7 +235,7 @@ export function TeamSettingsPage() {
         <h1>Team settings</h1>
         <p>Manage your team profile, invitations, and membership.</p>
       </header>
-      {error && <p className="notice notice-error" role="alert">{error}</p>}
+      {error && <ErrorDialog message={error} />}
       {message && <p className="notice notice-success" role="status">{message}</p>}
 
       {canEditSettings && (

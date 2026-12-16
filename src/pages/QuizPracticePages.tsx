@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, BookOpen, CheckCircle2, Clock3, Flag, Gamepad2, Heart, Star, Trophy, Users } from "lucide-react";
+import { ErrorDialog } from "../components/ErrorDialog";
 import { useAuth } from "../contexts/AuthContext";
 import {
   advanceQuizAttempt,
@@ -172,7 +173,7 @@ export function QuizDetailPage() {
       <section className="message-page">
         <span className="eyebrow"><span className="eyebrow-mark" /> Quiz unavailable</span>
         <h1>We can’t open this quiz.</h1>
-        <p role="alert">{error ?? "It may be private, a draft, or assigned to another team."}</p>
+        <ErrorDialog message={error ?? "It may be private, a draft, or assigned to another team."} />
         <Link className="button button-primary" to="/explore">Explore public quizzes</Link>
       </section>
     );
@@ -251,7 +252,7 @@ export function QuizDetailPage() {
           {quiz.associated_team && <span><Users size={14} aria-hidden="true" /> {quiz.associated_team}</span>}
           <span>Created {new Date(quiz.created_at).toLocaleDateString()}</span>
         </div>
-        {error && <p className="notice notice-error" role="alert">{error}</p>}
+        {error && <ErrorDialog message={error} />}
         <div className="quiz-detail-actions">
           {quiz.status === "published" && (
             user
@@ -360,7 +361,7 @@ export function QuizDetailPage() {
                 placeholder="Add the question number or details that will help moderators review this report."
               />
             </label>
-            {reportError && <p className="notice notice-error" role="alert">{reportError}</p>}
+            {reportError && <ErrorDialog message={reportError} />}
             <div className="quiz-detail-actions">
               <button className="button button-primary" type="submit" disabled={reportBusy}>
                 <Flag size={15} aria-hidden="true" /> {reportBusy ? "Sending report…" : "Submit report"}
@@ -497,7 +498,7 @@ export function QuizTakePage() {
       <section className="message-page">
         <span className="eyebrow"><span className="eyebrow-mark" /> Quiz unavailable</span>
         <h1>Your attempt couldn’t be opened.</h1>
-        <p role="alert">{error}</p>
+        <ErrorDialog message={error ?? "Your quiz attempt could not be opened."} />
         <Link className="button button-primary" to={`/quizzes/${quizId}`}>Return to quiz</Link>
       </section>
     );
@@ -511,7 +512,7 @@ export function QuizTakePage() {
         <h1>{questions[0].quiz_title}</h1>
         <p>{questions.length} questions · One question at a time, at your own pace.</p>
       </header>
-      {error && <p className="notice notice-error" role="alert">{error}</p>}
+      {error && <ErrorDialog message={error} />}
       <form className="quiz-take-form" onSubmit={(event) => void handleSubmit(event)}>
         {currentQuestion && (
           <fieldset className="panel question-take-card" key={currentQuestion.question_id}>
@@ -608,7 +609,7 @@ export function QuizResultsPage() {
       <section className="message-page">
         <span className="eyebrow"><span className="eyebrow-mark" /> Quiz results</span>
         <h1>Results are unavailable.</h1>
-        <p role="alert">{error}</p>
+        <ErrorDialog message={error ?? "Your quiz results could not be loaded."} />
         <Link className="button button-primary" to="/quizzes">Back to quiz library</Link>
       </section>
     );

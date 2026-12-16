@@ -12,6 +12,7 @@ import {
   Shield,
   Users,
 } from "lucide-react";
+import { ErrorDialog } from "../components/ErrorDialog";
 import { useAuth } from "../contexts/AuthContext";
 import {
   getPlatformAdminStats,
@@ -256,7 +257,7 @@ export function PlatformAdminPage() {
       <section className="message-page">
         <span className="eyebrow"><Shield size={15} aria-hidden="true" /> Administration</span>
         <h1>Administrator access could not be checked.</h1>
-        <p role="alert">{platformAdminError}</p>
+        <ErrorDialog message={platformAdminError} />
         <button className="button button-secondary" type="button" onClick={() => window.location.reload()}>
           <RefreshCw size={15} aria-hidden="true" /> Reload and try again
         </button>
@@ -341,8 +342,8 @@ export function PlatformAdminPage() {
       )}
 
       {feedback && <p className="notice notice-success" role="status">{feedback}</p>}
-      {actionError && <p className="notice notice-error" role="alert">{actionError}</p>}
-      {loadError && <p className="notice notice-error" role="alert">{loadError}</p>}
+      {actionError && <ErrorDialog message={actionError} />}
+      {loadError && <ErrorDialog message={loadError} />}
       {loading && <p className="page-status" role="status">Loading administration data…</p>}
 
       {!loading && !loadError && activeTab === "overview" && stats && (

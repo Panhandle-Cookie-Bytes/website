@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { ArrowLeft, BarChart3, LockKeyhole, UsersRound } from "lucide-react";
 import { AchievementGrid } from "../components/AchievementGrid";
+import { ErrorDialog } from "../components/ErrorDialog";
 import { ProfileAvatar } from "../components/ProfileAvatar";
 import { getPublicProfileAchievements } from "../services/achievementService";
 import {
@@ -70,7 +71,7 @@ export function PublicProfilePage() {
 
   if (loading) return <div className="page-status" role="status">Loading profile…</div>;
   if (error) {
-    return <section className="message-page"><span className="eyebrow">Profile</span><h1>We couldn’t load this profile.</h1><p role="alert">{error}</p><Link className="button button-secondary" to="/"><ArrowLeft size={16} aria-hidden="true" /> Go home</Link></section>;
+    return <section className="message-page"><span className="eyebrow">Profile</span><h1>We couldn’t load this profile.</h1><ErrorDialog message={error} /><Link className="button button-secondary" to="/"><ArrowLeft size={16} aria-hidden="true" /> Go home</Link></section>;
   }
   if (!profile) {
     return <section className="message-page"><span className="private-mark"><LockKeyhole size={22} aria-hidden="true" /></span><h1>This profile isn’t available.</h1><p>It may be private, or the username may have changed.</p><Link className="button button-secondary" to="/"><ArrowLeft size={16} aria-hidden="true" /> Go home</Link></section>;
@@ -148,7 +149,7 @@ export function PublicProfilePage() {
       )}
 
       {achievementsLoading && <div className="page-status" role="status">Loading achievements…</div>}
-      {achievementsError && <p className="notice notice-error" role="alert">Achievements could not be loaded: {achievementsError}</p>}
+      {achievementsError && <ErrorDialog message={`Achievements could not be loaded: ${achievementsError}`} />}
       {!achievementsLoading && !achievementsError && achievements.length > 0 && (
         <section className="panel public-achievements">
           <div className="panel-heading">

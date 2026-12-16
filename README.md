@@ -61,8 +61,12 @@ In the Supabase project, open **SQL Editor** and run these files in order:
 24. [`supabase/migrations/20261214120000_phase19_seasonal_content.sql`](./supabase/migrations/20261214120000_phase19_seasonal_content.sql) — adds optional creator-entered seasons and question source references, protected RPC access with RLS and HTTPS validation, and preserves season/citation data when duplicating quizzes.
 25. [`supabase/migrations/20261215100000_phase20_scoring_assignment_moderation.sql`](./supabase/migrations/20261215100000_phase20_scoring_assignment_moderation.sql) — adds 1,000/2,000/no-points quiz scoring, per-question live timers and host skipping, an eight-team account limit, student/coach team-owner classification, approved student quiz assignments and stats, individual assignment access, and heuristic public-quiz content screening.
 26. [`supabase/migrations/20261216100000_assignment_email_queue.sql`](./supabase/migrations/20261216100000_assignment_email_queue.sql) — adds private delivery tracking fields for the Google Apps Script assignment-email queue and marks pre-existing assignments as already handled.
+27. [`supabase/migrations/20261216110000_team_column_select_permissions.sql`](./supabase/migrations/20261216110000_team_column_select_permissions.sql) — grants authenticated team members column-level read access to the Phase 20 owner-role and assignment-approval fields; existing row-level security still applies.
+28. [`supabase/migrations/20261216120000_quiz_point_value_adapter_fix.sql`](./supabase/migrations/20261216120000_quiz_point_value_adapter_fix.sql) — repairs quiz question saves on databases where Phase 20 is already applied by adapting 1,000-point values for the legacy replacement function.
 
 If earlier migrations have already been applied, run only the migrations you have not applied yet. Do not skip Phase 2; Phase 3 and Phase 4 depend on its team tables and access helpers.
+
+If Phase 20 has already been applied and saving a quiz fails, run the quiz point-value adapter fix migration above in the Supabase SQL Editor. Editing or rerunning the historical Phase 20 migration will not update an already-applied database.
 
 Before applying Phase 20, check for accounts already over the new limit:
 
@@ -419,4 +423,4 @@ npm run build
 npm run preview
 ```
 
-The current footer version is `0:03:9`.
+The current footer version is `0:03:10`.

@@ -18,6 +18,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
+import { ErrorDialog } from "../components/ErrorDialog";
 import { getHomeDashboardStats, getHomeRecentActivity, listPopularPublicQuizzes, type HomeActivity, type HomeDashboardStats, type PopularQuiz } from "../services/homeService";
 import { listAccessibleQuizzes, type QuizListItem } from "../services/quizService";
 import { canCreateQuizzes, listMyTeams, type MyTeam } from "../services/teamService";
@@ -95,7 +96,7 @@ function PopularQuizCards({ quizzes, loading, error }: {
         </div>
         <Link className="text-link" to="/explore">Explore all quizzes <ArrowRight size={16} aria-hidden="true" /></Link>
       </div>
-      {error && <p className="notice notice-error" role="alert">Public quizzes couldn’t load: {error}</p>}
+      {error && <ErrorDialog message={`Public quizzes couldn’t load: ${error}`} />}
       {loading ? (
         <p className="page-status" role="status">Finding popular public quizzes…</p>
       ) : quizzes.length ? (
@@ -196,14 +197,14 @@ function DashboardHome({ displayName, userId, preferredProgram, profileError }: 
       </section>
 
       {profileError && (
-        <div className="notice notice-error" role="alert">
-          Your account is signed in, but your profile could not load: {profileError}{" "}
-          <Link to="/profile">Review your profile settings</Link>
-        </div>
+        <>
+          <ErrorDialog message={`Your account is signed in, but your profile could not load: ${profileError}`} />
+          <p><Link to="/profile">Review your profile settings</Link></p>
+        </>
       )}
-      {error && <p className="notice notice-error" role="alert">Your dashboard couldn’t load: {error}</p>}
+      {error && <ErrorDialog message={`Your dashboard couldn’t load: ${error}`} />}
       {createPermissionError && (
-        <p className="notice notice-error" role="alert">Quiz-creation access couldn’t be checked: {createPermissionError}</p>
+        <ErrorDialog message={`Quiz-creation access couldn’t be checked: ${createPermissionError}`} />
       )}
 
       <section className="home-quick-actions" aria-label="Quick actions">

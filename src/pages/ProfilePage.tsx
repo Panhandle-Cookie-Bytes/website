@@ -3,6 +3,7 @@ import { Link, useNavigate } from "react-router-dom";
 import { Award, Camera, Check, ExternalLink, LockKeyhole, Monitor, Moon, Save, Sun, Trash2 } from "lucide-react";
 import { getMyAchievementProgress } from "../services/achievementService";
 import { AchievementGrid } from "../components/AchievementGrid";
+import { ErrorDialog } from "../components/ErrorDialog";
 import { PasswordField } from "../components/PasswordField";
 import { ProfileAvatar } from "../components/ProfileAvatar";
 import { useAppearance, type AppearancePreference } from "../contexts/AppearanceContext";
@@ -361,13 +362,13 @@ export function ProfilePage() {
         <p>Manage your account, appearance, privacy, notifications, and account access.</p>
       </header>
 
-      {message && <p className={`notice ${messageError ? "notice-error" : "notice-success"}`} role={messageError ? "alert" : "status"}>{message}</p>}
+      {message && messageError && <ErrorDialog message={message} />}
+      {message && !messageError && <p className="notice notice-success" role="status">{message}</p>}
       {profileError && (
-        <div className="notice notice-error" role="alert">
-          <strong>We couldn’t load your profile.</strong> {profileError}
-          <p>Confirm that all required Supabase migrations have been run for this project, then retry.</p>
-          <button className="text-button" type="button" onClick={() => void handleProfileRetry()}>Retry</button>
-        </div>
+        <>
+          <ErrorDialog message={`We couldn’t load your profile. Confirm that all required Supabase migrations have been run for this project, then retry. ${profileError}`} />
+          <button className="text-button" type="button" onClick={() => void handleProfileRetry()}>Retry profile load</button>
+        </>
       )}
       {profileLoading && <div className="page-status" role="status">Loading your profile…</div>}
       {!profileLoading && profile && (
@@ -467,10 +468,10 @@ export function ProfilePage() {
               <p className="panel-description">Progress is based on completed quizzes, published quizzes, and verified live-game answers.</p>
               {achievementsLoading && <div className="page-status" role="status">Loading achievements…</div>}
               {achievementsError && (
-                <div className="notice notice-error" role="alert">
-                  <strong>Achievements could not be loaded.</strong> {achievementsError}
-                  <button className="text-button" type="button" onClick={() => void handleAchievementsRetry()}>Retry</button>
-                </div>
+                <>
+                  <ErrorDialog message={`Achievements could not be loaded: ${achievementsError}`} />
+                  <button className="text-button" type="button" onClick={() => void handleAchievementsRetry()}>Retry achievements</button>
+                </>
               )}
               {!achievementsLoading && !achievementsError && <AchievementGrid achievements={achievements} showProgress />}
             </section>
@@ -478,7 +479,8 @@ export function ProfilePage() {
             <section className="panel account-panel">
               <div className="panel-heading"><div><span className="eyebrow">Account</span><h2>Email address</h2></div><span className="security-icon"><Check size={17} aria-hidden="true" /></span></div>
               <p className="panel-description">Email changes take effect only after you verify the new address.</p>
-              {emailMessage && <p className={`notice ${emailMessageError ? "notice-error" : "notice-success"}`} role={emailMessageError ? "alert" : "status"}>{emailMessage}</p>}
+              {emailMessage && emailMessageError && <ErrorDialog message={emailMessage} />}
+              {emailMessage && !emailMessageError && <p className="notice notice-success" role="status">{emailMessage}</p>}
               <form className="form-stack" onSubmit={(event) => void handleEmailChange(event)}>
                 <label className="field"><span>New email</span><input name="email" type="email" autoComplete="email" placeholder="new@example.com" required /></label>
                 <div className="form-actions"><span /><button className="button button-secondary" type="submit" disabled={emailBusy}>{emailBusy ? "Requesting…" : "Change email"} <Check size={16} aria-hidden="true" /></button></div>
@@ -523,7 +525,8 @@ export function ProfilePage() {
             <section className="panel account-panel">
               <div className="panel-heading"><div><span className="eyebrow">Notifications</span><h2>Notification preferences</h2></div><span className="security-icon"><Award size={18} aria-hidden="true" /></span></div>
               <p className="panel-description">These preferences are saved to your account. Notification delivery is not yet enabled by the platform.</p>
-              {notificationMessage && <p className={`notice ${notificationMessageError ? "notice-error" : "notice-success"}`} role={notificationMessageError ? "alert" : "status"}>{notificationMessage}</p>}
+              {notificationMessage && notificationMessageError && <ErrorDialog message={notificationMessage} />}
+              {notificationMessage && !notificationMessageError && <p className="notice notice-success" role="status">{notificationMessage}</p>}
               {currentUser.is_anonymous ? <p className="panel-description">Create a permanent account to manage notification preferences.</p> : notificationsLoading ? <div className="page-status" role="status">Loading notification preferences…</div> : (
                 <form className="form-stack" onSubmit={(event) => void handleNotificationSave(event)}>
                   <label className="game-setting-toggle profile-leaderboard-toggle">
@@ -555,7 +558,8 @@ export function ProfilePage() {
             <section className="panel account-panel settings-account-management">
               <div className="panel-heading"><div><span className="eyebrow">Account management</span><h2>Sign out or delete account</h2></div><span className="security-icon"><Trash2 size={17} aria-hidden="true" /></span></div>
               <p className="panel-description">Sign out on this device, or request permanent account deletion.</p>
-              {accountMessage && <p className={`notice ${accountMessageError ? "notice-error" : "notice-success"}`} role={accountMessageError ? "alert" : "status"}>{accountMessage}</p>}
+              {accountMessage && accountMessageError && <ErrorDialog message={accountMessage} />}
+              {accountMessage && !accountMessageError && <p className="notice notice-success" role="status">{accountMessage}</p>}
               <button className="button button-secondary" type="button" disabled={accountBusy} onClick={() => void handleSignOut()}>{accountBusy ? "Working…" : "Sign out"}</button>
               {!currentUser.is_anonymous && (
                 <>

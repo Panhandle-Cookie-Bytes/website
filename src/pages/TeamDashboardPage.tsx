@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { Activity, ArrowLeft, ArrowRight, BookOpen, GraduationCap, Settings, Shield, Trophy, Users } from "lucide-react";
+import { ErrorDialog } from "../components/ErrorDialog";
 import { TeamQuizAssignments } from "../components/TeamQuizAssignments";
 import { useAuth } from "../contexts/AuthContext";
 import {
@@ -139,7 +140,7 @@ export function TeamDashboardPage() {
       <section className="message-page">
         <span className="eyebrow"><span className="eyebrow-mark" /> Team unavailable</span>
         <h1>We can’t open this team.</h1>
-        <p role="alert">{error ?? "It may have been deleted, or your account may no longer be a member."}</p>
+        <ErrorDialog message={error ?? "It may have been deleted, or your account may no longer be a member."} />
         <Link className="button button-primary" to="/teams">Back to my teams</Link>
       </section>
     );
@@ -206,8 +207,8 @@ export function TeamDashboardPage() {
         </div>
       </header>
 
-      {error && <p className="notice notice-error" role="alert">{error}</p>}
-      {insightsError && <p className="notice notice-error" role="alert">Team insights couldn’t load: {insightsError}</p>}
+      {error && <ErrorDialog message={error} />}
+      {insightsError && <ErrorDialog message={`Team insights couldn’t load: ${insightsError}`} />}
 
       <div className="team-stat-grid" aria-label="Team statistics">
         <div className="panel team-stat"><Users size={18} aria-hidden="true" /><strong>{stats?.member_count ?? "—"}</strong><span>Members</span></div>

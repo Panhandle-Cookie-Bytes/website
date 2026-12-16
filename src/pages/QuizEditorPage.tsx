@@ -13,11 +13,13 @@ import {
   Trash2,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
+import { ErrorDialog } from "../components/ErrorDialog";
 import { FIRST_TOPIC_SUGGESTIONS, QUIZ_CATEGORIES, QUIZ_DIFFICULTIES } from "../content/quizTaxonomy";
 import { createQuiz, getQuizEditor, updateQuiz, type QuizChanges } from "../services/quizService";
 import { getQuizMediaUrls, uploadQuizImage } from "../services/quizMediaService";
 import { canCreateQuizzes, listMyTeams } from "../services/teamService";
 import { importQuizSpreadsheet } from "../utils/quizSpreadsheet";
+import { getErrorMessage } from "../utils/errorMessage";
 import type {
   Program,
   QuizQuestionInput,
@@ -169,7 +171,7 @@ export function QuizEditorPage() {
       setSavedSnapshot(snapshotForm(loadedForm));
     }).catch((loadError: unknown) => {
       if (!active) return;
-      setError(loadError instanceof Error ? loadError.message : "Could not load the quiz editor.");
+      setError(getErrorMessage(loadError, "Could not load the quiz editor."));
       setCreateAllowed(false);
     }).finally(() => {
       if (active) setLoading(false);
@@ -289,7 +291,7 @@ export function QuizEditorPage() {
         updateQuestion(questionIndex, { image_path: path, image_url: url });
       }
     } catch (uploadError) {
-      setError(uploadError instanceof Error ? uploadError.message : "Could not upload this image.");
+      setError(getErrorMessage(uploadError, "Could not upload this image."));
     } finally {
       setUploadingMedia(false);
     }
@@ -372,7 +374,7 @@ export function QuizEditorPage() {
       setSavedSnapshot(snapshotForm(changes));
       navigate(`/quizzes/${savedQuizId}`, { replace: true });
     } catch (saveError) {
-      setError(saveError instanceof Error ? saveError.message : "Could not save your quiz.");
+      setError(getErrorMessage(saveError, "Could not save your quiz."));
     } finally {
       setBusy(false);
     }
@@ -387,7 +389,7 @@ export function QuizEditorPage() {
       setForm((existing) => ({ ...existing, questions }));
       setImportOpen(false);
     } catch (importError) {
-      setError(importError instanceof Error ? importError.message : "The spreadsheet could not be imported.");
+      setError(getErrorMessage(importError, "The spreadsheet could not be imported."));
     } finally {
       setImportBusy(false);
     }
@@ -399,9 +401,8 @@ export function QuizEditorPage() {
       <section className="message-page">
         <span className="eyebrow"><span className="eyebrow-mark" /> Quiz workshop</span>
         <h1>A personal account is required to create quizzes.</h1>
-        {error
-          ? <p role="alert">{error}</p>
-          : <p>Sign in with a personal account to create quizzes.</p>}
+        <p>Sign in with a personal account to create quizzes.</p>
+        {error && <ErrorDialog message={error} />}
         <Link className="button button-primary" to="/quizzes">Back to quizzes</Link>
       </section>
     );
@@ -411,7 +412,7 @@ export function QuizEditorPage() {
       <section className="message-page">
         <span className="eyebrow"><span className="eyebrow-mark" /> Quiz workshop</span>
         <h1>This quiz can’t be edited.</h1>
-        <p role="alert">{error}</p>
+        <ErrorDialog message={error} />
         <Link className="button button-primary" to="/quizzes">Back to quizzes</Link>
       </section>
     );
@@ -427,7 +428,7 @@ export function QuizEditorPage() {
         <h1>{isEditing ? "Edit your quiz" : "Create a quiz"}</h1>
         <p>Build a polished quiz, preview it as a learner, and save your work as a draft or publish it.</p>
       </header>
-      {error && <p className="notice notice-error" role="alert">{error}</p>}
+      {error && <ErrorDialog message={error} />}
 
       <form className="quiz-editor-form" onSubmit={(event) => void handleSubmit(event)}>
         <section className="panel account-panel">

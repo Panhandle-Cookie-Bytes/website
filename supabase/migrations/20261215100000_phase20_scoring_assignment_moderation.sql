@@ -20,6 +20,9 @@ alter table public.teams
 alter table public.team_members
     add column if not exists can_assign_quizzes boolean not null default false;
 
+grant select (owner_role) on public.teams to authenticated;
+grant select (can_assign_quizzes) on public.team_members to authenticated;
+
 update public.team_members
 set can_assign_quizzes = true
 where role in ('owner', 'coach');
@@ -858,6 +861,25 @@ alter function public.replace_quiz_questions(uuid, jsonb)
 revoke all on function public.replace_quiz_questions_legacy(uuid, jsonb)
     from public, anon, authenticated;
 
+create or replace function public.map_legacy_quiz_question_points()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+    if new.point_value = 1 then
+        new.point_value := 1000;
+    end if;
+    return new;
+end;
+$$;
+
+revoke all on function public.map_legacy_quiz_question_points() from public, anon, authenticated;
+drop trigger if exists map_legacy_quiz_question_points on public.quiz_questions;
+create trigger map_legacy_quiz_question_points
+    before insert on public.quiz_questions
+    for each row execute function public.map_legacy_quiz_question_points();
+
 create function public.replace_quiz_questions(_quiz_id uuid, _questions jsonb)
 returns void
 language plpgsql
@@ -905,7 +927,7 @@ begin
     select pg_catalog.jsonb_agg(
         item.value || pg_catalog.jsonb_build_object(
             'point_value',
-            1000,
+            1,
             'time_limit_seconds',
             coalesce(nullif(item.value ->> 'time_limit_seconds', 'null'), '30')::integer
         )

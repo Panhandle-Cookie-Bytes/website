@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, Plus, Users } from "lucide-react";
+import { ErrorDialog } from "../components/ErrorDialog";
 import { TeamForm } from "../components/TeamForm";
 import { useAuth } from "../contexts/AuthContext";
 import {
@@ -59,7 +60,7 @@ export function TeamsPage() {
         <h1>My teams</h1>
         <p>Keep your team organized and learn together. Your personal profile stays available either way.</p>
       </header>
-      {error && <p className="notice notice-error" role="alert">{error}</p>}
+      {error && <ErrorDialog message={error} />}
 
       <div className="team-page-grid">
         <section className="panel account-panel">
@@ -189,7 +190,7 @@ export function TeamJoinPage() {
         <span className="eyebrow"><span className="eyebrow-mark" /> Team invitation</span>
         <h1>Find your team.</h1>
         <p>Enter the invitation code your team owner or coach shared with you.</p>
-        {error && <p className="notice notice-error" role="alert">{error}</p>}
+        {error && <ErrorDialog message={error} />}
         <form className="form-stack" onSubmit={handleLookup}>
           <label className="field">
             <span>Invitation code</span>

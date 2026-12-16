@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, BookOpen, CalendarClock, Trash2 } from "lucide-react";
+import { ErrorDialog } from "./ErrorDialog";
 import {
   assignQuizToMember,
   listAssignableQuizzes,
@@ -141,7 +142,7 @@ export function TeamQuizAssignments({ teamId, userId, canManage, canAssign, memb
         <div><span className="eyebrow">{canManage ? "Coach tools" : "Team practice"}</span><h2>Assigned quizzes</h2></div>
         <span className="security-icon"><BookOpen size={18} aria-hidden="true" /></span>
       </div>
-      {error && <p className="notice notice-error" role="alert">{error}</p>}
+      {error && <ErrorDialog message={error} />}
       {notice && <p className="notice notice-success" role="status">{notice}</p>}
 
       {canAssign && (
