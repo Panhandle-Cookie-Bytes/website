@@ -6,7 +6,7 @@ import { useAppearance, type AppearancePreference } from "../contexts/Appearance
 import { ErrorDialog } from "./ErrorDialog";
 import { ProfileAvatar } from "./ProfileAvatar";
 
-const APP_VERSION = "0:03:10";
+const APP_VERSION = "0.4.0";
 const BUG_REPORT_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSdfqRUryYxVs2obwgptvPGh4v2HiiaZ_txvO4NGqeD-Zd5W1A/viewform?usp=publish-editor";
 
 export function SiteLayout() {

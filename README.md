@@ -496,4 +496,4 @@ npm run build
 npm run preview
 ```
 
-The current footer version is `0:03:10`.
+The current site version is `0.4.0`.
