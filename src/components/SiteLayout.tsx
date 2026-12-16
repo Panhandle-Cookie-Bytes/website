@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { ArrowRight, BookOpen, LogOut, Menu, Radio, Settings, Shield, UserRound, Users, X } from "lucide-react";
+import { ArrowRight, BookOpen, Bug, LogOut, Menu, Radio, Settings, Shield, UserRound, Users, X } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
 import { useAppearance, type AppearancePreference } from "../contexts/AppearanceContext";
 import { ErrorDialog } from "./ErrorDialog";
 import { ProfileAvatar } from "./ProfileAvatar";
 
 const APP_VERSION = "0:03:10";
+const BUG_REPORT_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSdfqRUryYxVs2obwgptvPGh4v2HiiaZ_txvO4NGqeD-Zd5W1A/viewform?usp=publish-editor";
 
 export function SiteLayout() {
   const { user, profile, isPlatformAdmin, signOut } = useAuth();
@@ -151,6 +152,14 @@ export function SiteLayout() {
                       </select>
                     </label>
                     <NavLink to="/settings" onClick={closeAccountMenu}><Settings size={17} aria-hidden="true" /> Settings</NavLink>
+                    <a
+                      href={BUG_REPORT_FORM_URL}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      onClick={closeAccountMenu}
+                    >
+                      <Bug size={17} aria-hidden="true" /> Report a bug
+                    </a>
                     <button className="account-menu-signout" type="button" onClick={() => void handleSignOut()}>
                       <LogOut size={17} aria-hidden="true" /> Sign out
                     </button>

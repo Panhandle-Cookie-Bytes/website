@@ -4,6 +4,7 @@ import { ArrowRight, BookOpen, CalendarClock, Trash2 } from "lucide-react";
 import { ErrorDialog } from "./ErrorDialog";
 import { useSiteDialog } from "./SiteDialog";
 import {
+  assignQuizToAllStudents,
   assignQuizToMember,
   listAssignableQuizzes,
   listTeamAssignedQuizzes,
@@ -17,10 +18,13 @@ import type { Quiz, TeamMemberAssignmentStats } from "../types/database";
 interface TeamQuizAssignmentsProps {
   teamId: string;
   userId: string;
+  ownerRole: "coach" | "student";
   canManage: boolean;
   canAssign: boolean;
   members: TeamRosterMember[];
 }
+
+const ALL_NON_COACHES_TARGET = "all-non-coaches";
 
 function localDateTimeToIso(value: string) {
   return value ? new Date(value).toISOString() : null;
@@ -32,13 +36,16 @@ function dueLabel(value: string | null) {
   return `${date.toLocaleDateString()}${date.getHours() || date.getMinutes() ? ` at ${date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}` : ""}`;
 }
 
-export function TeamQuizAssignments({ teamId, userId, canManage, canAssign, members }: TeamQuizAssignmentsProps) {
+export function TeamQuizAssignments({ teamId, userId, ownerRole, canManage, canAssign, members }: TeamQuizAssignmentsProps) {
   const { confirm } = useSiteDialog();
   const [assignments, setAssignments] = useState<TeamAssignedQuiz[]>([]);
   const [memberAssignments, setMemberAssignments] = useState<TeamMemberAssignmentStats[]>([]);
   const [availableQuizzes, setAvailableQuizzes] = useState<Quiz[]>([]);
   const [selectedQuizId, setSelectedQuizId] = useState("");
   const [selectedUserId, setSelectedUserId] = useState("");
+  const studentMembers = members.filter((member) => member.role === "student");
+  const nonCoachMembers = members.filter((member) =>
+    member.role === "student" || (member.role === "owner" && ownerRole === "student"));
   const [dueAt, setDueAt] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -58,10 +65,14 @@ export function TeamQuizAssignments({ teamId, userId, canManage, canAssign, memb
       quiz.id === current && !assigned.some((item) => item.quiz.id === quiz.id))
       ? current
       : available.find((quiz) => !assigned.some((item) => item.quiz.id === quiz.id))?.id ?? "");
-    setSelectedUserId((current) => members.some((member) => member.user_id === current && member.role === "student")
+    const firstStudentId = members.find((member) => member.role === "student")?.user_id;
+    const hasNonCoachMembers = members.some((member) =>
+      member.role === "student" || (member.role === "owner" && ownerRole === "student"));
+    setSelectedUserId((current) => hasNonCoachMembers
+      && (current === ALL_NON_COACHES_TARGET || members.some((member) => member.user_id === current && member.role === "student"))
       ? current
-      : members.find((member) => member.role === "student")?.user_id ?? "");
-  }, [canAssign, members, teamId, userId]);
+      : firstStudentId ?? (hasNonCoachMembers ? ALL_NON_COACHES_TARGET : ""));
+  }, [canAssign, members, ownerRole, teamId, userId]);
 
   useEffect(() => {
     let active = true;
@@ -76,7 +87,10 @@ export function TeamQuizAssignments({ teamId, userId, canManage, canAssign, memb
 
   async function handleAssign(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!selectedQuizId || !selectedUserId) {
+    if (!selectedQuizId || !nonCoachMembers.length || !selectedUserId
+      || (selectedUserId === ALL_NON_COACHES_TARGET
+        ? !nonCoachMembers.length
+        : !studentMembers.some((member) => member.user_id === selectedUserId))) {
       setError("Choose a published quiz and a student on this team.");
       return;
     }
@@ -85,12 +99,13 @@ export function TeamQuizAssignments({ teamId, userId, canManage, canAssign, memb
     setNotice(null);
     let assignmentSaved = false;
     try {
-      await assignQuizToMember(
-        teamId,
-        selectedQuizId,
-        selectedUserId,
-        localDateTimeToIso(dueAt),
-      );
+      const assignedToAll = selectedUserId === ALL_NON_COACHES_TARGET;
+      const targetCount = assignedToAll
+        ? await assignQuizToAllStudents(teamId, selectedQuizId, localDateTimeToIso(dueAt))
+        : 1;
+      if (!assignedToAll) {
+        await assignQuizToMember(teamId, selectedQuizId, selectedUserId, localDateTimeToIso(dueAt));
+      }
       assignmentSaved = true;
       setDueAt("");
       try {
@@ -100,7 +115,9 @@ export function TeamQuizAssignments({ teamId, userId, canManage, canAssign, memb
         setError(`The quiz was assigned, but the team list could not be refreshed: ${reloadMessage}`);
         return;
       }
-      setNotice("Quiz assigned. An email notification is queued for the Google Apps Script.");
+      setNotice(assignedToAll
+        ? `Quiz assigned to all ${targetCount} non-coach team members. Email notifications are queued for the Google Apps Script.`
+        : "Quiz assigned. An email notification is queued for the Google Apps Script.");
     } catch (assignError) {
       setError(assignmentSaved
         ? `The quiz was assigned, but the assignment list could not be refreshed: ${assignError instanceof Error ? assignError.message : "Please refresh the page."}`
@@ -170,24 +187,25 @@ export function TeamQuizAssignments({ teamId, userId, canManage, canAssign, memb
             </select>
           </label>
           <label className="field">
-            <span>Assign to student</span>
-            <select value={selectedUserId} onChange={(event) => setSelectedUserId(event.target.value)} disabled={!members.some((member) => member.role === "student")}>
-              {members.filter((member) => member.role === "student").map((member) => (
+            <span>Assign to</span>
+            <select value={selectedUserId} onChange={(event) => setSelectedUserId(event.target.value)} disabled={!nonCoachMembers.length}>
+              {nonCoachMembers.length > 0 && <option value={ALL_NON_COACHES_TARGET}>All non-coach team members</option>}
+              {studentMembers.map((member) => (
                 <option key={member.user_id} value={member.user_id}>{member.profile?.display_name ?? "Team student"}</option>
               ))}
-              {!members.some((member) => member.role === "student") && <option value="">No students on this team</option>}
+              {!nonCoachMembers.length && <option value="">No non-coach team members</option>}
             </select>
           </label>
           <label className="field">
             <span>Due date <small>optional</small></span>
             <input type="datetime-local" value={dueAt} onChange={(event) => setDueAt(event.target.value)} />
           </label>
-          <button className="button button-primary" type="submit" disabled={busy || !selectedQuizId || !selectedUserId}>
+          <button className="button button-primary" type="submit" disabled={busy || !selectedQuizId || !selectedUserId || !nonCoachMembers.length}>
             {busy ? "Assigning…" : "Assign quiz"} <ArrowRight size={15} aria-hidden="true" />
           </button>
-          {(!availableQuizzes.length || !members.some((member) => member.role === "student")) && (
-            <p className="field-hint">{!members.some((member) => member.role === "student")
-              ? "A team needs at least one student before a quiz can be assigned."
+          {(!availableQuizzes.length || !nonCoachMembers.length) && (
+            <p className="field-hint">{!nonCoachMembers.length
+              ? "A team needs at least one non-coach member before a quiz can be assigned."
               : <>Only published public quizzes and published quizzes you created can be assigned. <Link to="/quizzes">Open quiz library</Link>.</>}</p>
           )}
         </form>

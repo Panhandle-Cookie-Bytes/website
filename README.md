@@ -65,6 +65,8 @@ In the Supabase project, open **SQL Editor** and run these files in order:
 28. [`supabase/migrations/20261216120000_quiz_point_value_adapter_fix.sql`](./supabase/migrations/20261216120000_quiz_point_value_adapter_fix.sql) — repairs quiz question saves on databases where Phase 20 is already applied by adapting 1,000-point values for the legacy replacement function.
 29. [`supabase/migrations/20261216130000_delete_quiz_live_game_guard.sql`](./supabase/migrations/20261216130000_delete_quiz_live_game_guard.sql) — reports a clear reason when a quiz cannot be deleted because live-game history still references it.
 30. [`supabase/migrations/20261216140000_quiz_delete_history_cleanup.sql`](./supabase/migrations/20261216140000_quiz_delete_history_cleanup.sql) — allows quiz creators to delete a quiz and its quiz attempts, team assignments, live games, and associated results together.
+31. [`supabase/migrations/20261216150000_public_quiz_phone_number_precision.sql`](./supabase/migrations/20261216150000_public_quiz_phone_number_precision.sql) — corrects phone-number screening to require ten digits and includes regression checks for false positives.
+32. [`supabase/migrations/20261216160000_assign_quiz_to_all_students.sql`](./supabase/migrations/20261216160000_assign_quiz_to_all_students.sql) — adds a bulk team assignment option that creates individual assignments for all non-coach members, including an owner whose role is student.
 
 If earlier migrations have already been applied, run only the migrations you have not applied yet. Do not skip Phase 2; Phase 3 and Phase 4 depend on its team tables and access helpers.
 
@@ -84,6 +86,72 @@ having count(*) > 8;
 The migration intentionally stops rather than deleting existing memberships if this query returns rows. Remove excess memberships deliberately in the SQL Editor, then rerun the migration.
 
 It also stops if an existing public quiz fails the new text screen. Unpublish it or remove the flagged text, then rerun the migration; existing team/private quizzes are not blocked by that screen.
+
+### Public-quiz screening rules
+
+The current blocked patterns are implemented in `public.quiz_public_text_is_safe(text)` in [`supabase/migrations/20261215100000_phase20_scoring_assignment_moderation.sql`](./supabase/migrations/20261215100000_phase20_scoring_assignment_moderation.sql). It checks email addresses, phone-like number sequences, street addresses, and a hard-coded profanity/insult list: `fuck`, `fucking`, `shit`, `bullshit`, `bitch`, `asshole`, `bastard`, `cunt`, `dickhead`, `idiot`/`idiots`, `stupid`, `moron`/`morons`, `loser`/`losers`, `dumbass`, `crap`, `damn`, `jerk`, `wtf`, and “shut up”. There is not currently an in-site editor for these rules. To change the rules on an already-migrated project, add a new SQL migration that replaces this function; editing the historical Phase 20 file alone does not update the database.
+
+To find which individual field is being rejected, run this in the Supabase SQL Editor and replace the quiz UUID:
+
+```sql
+with quiz as (
+    select * from public.quizzes
+    where id = '0385d69b-4542-45fb-920f-a9e30a6d34fa'::uuid
+),
+fields as (
+    select 'quiz title'::text as field, title as content from quiz
+    union all select 'description', description from quiz
+    union all select 'season', competition_season from quiz
+    union all select 'tag', unnest(tags) from quiz
+    union all
+    select 'combined quiz metadata', concat_ws(' ', title, description, competition_season, array_to_string(tags, ' '))
+    from quiz
+    union all
+    select 'question prompt', question.prompt
+    from public.quiz_questions question join quiz on quiz.id = question.quiz_id
+    union all
+    select 'question explanation', question.explanation
+    from public.quiz_questions question join quiz on quiz.id = question.quiz_id
+    union all
+    select 'answer option', options.option_text
+    from public.quiz_questions question
+    join quiz on quiz.id = question.quiz_id
+    cross join lateral unnest(question.options) as options(option_text)
+    union all
+    select 'combined question content', concat_ws(' ', question.prompt, question.explanation, array_to_string(question.options, ' '))
+    from public.quiz_questions question
+    join quiz on quiz.id = question.quiz_id
+    union all
+    select 'source title', source.source_title
+    from public.quiz_question_sources source
+    join public.quiz_questions question on question.id = source.question_id
+    join quiz on quiz.id = question.quiz_id
+    union all
+    select 'source section', source.section_reference
+    from public.quiz_question_sources source
+    join public.quiz_questions question on question.id = source.question_id
+    join quiz on quiz.id = question.quiz_id
+    union all
+    select 'source page', source.page_reference
+    from public.quiz_question_sources source
+    join public.quiz_questions question on question.id = source.question_id
+    join quiz on quiz.id = question.quiz_id
+    union all
+    select 'source URL', source.source_url
+    from public.quiz_question_sources source
+    join public.quiz_questions question on question.id = source.question_id
+    join quiz on quiz.id = question.quiz_id
+    union all
+    select 'combined question source', concat_ws(' ', source.source_title, source.section_reference, source.page_reference, source.source_url)
+    from public.quiz_question_sources source
+    join public.quiz_questions question on question.id = source.question_id
+    join quiz on quiz.id = question.quiz_id
+)
+select field, content
+from fields
+where content is not null
+    and not public.quiz_public_text_is_safe(content);
+```
 
 ### Database architecture
 

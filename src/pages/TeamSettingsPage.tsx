@@ -309,6 +309,7 @@ export function TeamSettingsPage() {
         <TeamQuizAssignments
           teamId={teamId}
           userId={user?.id ?? ""}
+          ownerRole={details.team.owner_role}
           canManage={canManageInvitations}
           canAssign={canManageInvitations}
           members={details.members}

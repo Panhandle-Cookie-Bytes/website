@@ -696,7 +696,7 @@ immutable
 set search_path = ''
 as $$
     select coalesce(_content, '') !~* '([[:alnum:]._%+-]+@[[:alnum:].-]+\.[[:alpha:]]{2,})'
-        and coalesce(_content, '') !~ '(^|[^0-9])\+?[0-9][0-9 .()\-]{8,}[0-9]([^0-9]|$)'
+        and coalesce(_content, '') !~ '(^|[^0-9])\+?[0-9]([ .()\-]*[0-9]){9,}([^0-9]|$)'
         and coalesce(_content, '') !~* '\m[0-9]{1,6}[[:space:]]+[[:alnum:].-]+[[:space:]]+(street|st|road|rd|avenue|ave|boulevard|blvd|drive|dr|lane|ln|court|ct)\M'
         and coalesce(_content, '') !~* '\m(fuck|fucking|shit|bullshit|bitch|asshole|bastard|cunt|dickhead|idiot|idiots|stupid|moron|morons|loser|losers|dumbass|crap|damn|jerk|wtf)\M'
         and coalesce(_content, '') !~* '\mshut[[:space:]]+up\M';

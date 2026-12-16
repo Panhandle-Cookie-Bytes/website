@@ -234,6 +234,7 @@ export function TeamDashboardPage() {
       <TeamQuizAssignments
         teamId={team.id}
         userId={user?.id ?? ""}
+        ownerRole={team.owner_role}
         canManage={canInvite}
         canAssign={canInvite || Boolean(currentMember?.can_assign_quizzes)}
         members={members}

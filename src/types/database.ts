@@ -1563,6 +1563,10 @@ export interface Database {
         Args: { _team_id: string; _quiz_id: string; _user_id: string; _due_at?: string | null };
         Returns: string;
       };
+      assign_quiz_to_all_students: {
+        Args: { _team_id: string; _quiz_id: string; _due_at?: string | null };
+        Returns: number;
+      };
       remove_quiz_member_assignment: {
         Args: { _assignment_id: string };
         Returns: undefined;

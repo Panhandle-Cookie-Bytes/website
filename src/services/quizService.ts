@@ -429,6 +429,24 @@ export async function assignQuizToMember(
   return data;
 }
 
+export async function assignQuizToAllStudents(
+  teamId: string,
+  quizId: string,
+  dueAt: string | null,
+): Promise<number> {
+  const { data, error } = await requireSupabase().rpc("assign_quiz_to_all_students", {
+    _team_id: teamId,
+    _quiz_id: quizId,
+    _due_at: dueAt,
+  });
+  if (error) throw error;
+  if (typeof data !== "number" || !Number.isInteger(data)) {
+    throw new Error("The team assignments were not saved; check the assignment list before retrying.");
+  }
+  if (data < 1) throw new Error("This team has no students to assign the quiz to.");
+  return data;
+}
+
 export async function removeQuizMemberAssignment(assignmentId: string): Promise<void> {
   const { error } = await requireSupabase().rpc("remove_quiz_member_assignment", {
     _assignment_id: assignmentId,
