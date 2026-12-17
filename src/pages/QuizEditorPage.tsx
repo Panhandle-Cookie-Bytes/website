@@ -36,6 +36,7 @@ const questionTypes: { value: QuizQuestionType; label: string }[] = [
   { value: "true_false", label: "True or false" },
   { value: "multiple_select", label: "Select all that apply" },
   { value: "image_multiple_choice", label: "Image-based multiple choice" },
+  { value: "slide", label: "Information slide" },
 ];
 const questionTimeOptions = [10, 20, 30, 45, 60];
 
@@ -91,7 +92,7 @@ function snapshotForm(form: QuizChanges): string {
 }
 
 function isSingleAnswerType(type: QuizQuestionType): boolean {
-  return type !== "multiple_select";
+  return type !== "multiple_select" && type !== "slide";
 }
 
 export function QuizEditorPage() {
@@ -247,12 +248,16 @@ export function QuizEditorPage() {
 
   function changeQuestionType(index: number, questionType: QuizQuestionType) {
     const question = form.questions[index];
-    const options = questionType === "true_false"
+    const options = questionType === "slide"
+      ? [question.options[0] ?? ""]
+      : questionType === "true_false"
       ? ["True", "False"]
-      : question.question_type === "true_false"
-        ? ["", ""]
+      : question.question_type === "true_false" || question.question_type === "slide"
+        ? ["", "", "", ""]
         : question.options;
-    const correctIndices = questionType === "multiple_select"
+    const correctIndices = questionType === "slide"
+      ? []
+      : questionType === "multiple_select"
       ? question.correct_indices
       : [question.correct_indices[0] ?? 0];
     updateQuestion(index, {
@@ -393,9 +398,8 @@ export function QuizEditorPage() {
     const invalidQuestionIndex = cleanedQuestions.findIndex((question) =>
       !question.prompt
       || question.prompt.length > 500
-      || question.options.length < 2
-      || question.options.length > 6
-      || question.options.some((option) => !option || option.length > 200)
+      || (question.question_type !== "slide" && (question.options.length < 2 || question.options.length > 6))
+      || (question.question_type !== "slide" && question.options.some((option) => !option || option.length > 200))
       || question.correct_indices.length < 1
       || (isSingleAnswerType(question.question_type) && question.correct_indices.length !== 1)
       || question.correct_indices.some((index) => index < 0 || index >= question.options.length)
@@ -404,13 +408,11 @@ export function QuizEditorPage() {
       || (question.question_type === "image_multiple_choice" && !question.image_path)
       || ![0, 1000, 2000].includes(question.point_value)
       || !questionTimeOptions.includes(question.time_limit_seconds)
-      || question.explanation.length > 1000);
+      || question.explanation.length > 1000
+      || (question.question_type === "slide"
+        && (!question.prompt.trim() || !question.options[0]?.trim() || question.options[0].length > 2000)));
     if (invalidQuestionIndex !== -1) {
       setError(`Please complete question ${invalidQuestionIndex + 1}; check its choices, correct answer, points, and image.`);
-      return;
-    }
-    if (cleanedQuestions.filter((question) => question.point_value === 2000).length > 1) {
-      setError("Only one question per quiz can have doubled points.");
       return;
     }
     if (cleanedQuestions.every((question) => question.point_value === 0)) {
@@ -540,11 +542,24 @@ export function QuizEditorPage() {
                 onChange={(event) => updateQuestion(activeQuestionIndex, { prompt: event.target.value })}
                 maxLength={500}
                 rows={3}
-                placeholder="Write your question here"
+                placeholder={activeQuestion.question_type === "slide" ? "Write a slide title" : "Write your question here"}
                 required
               />
             </header>
-
+            {activeQuestion.question_type === "slide" ? (
+              <label className="field quiz-slide-description">
+                <span>Slide description</span>
+                <textarea
+                  value={activeQuestion.options[0] ?? ""}
+                  onChange={(event) => updateOption(activeQuestionIndex, 0, event.target.value)}
+                  maxLength={2000}
+                  rows={5}
+                  placeholder="Add the information to show"
+                  required
+                />
+              </label>
+            ) : (
+            <>
             <div className="quiz-canvas-image">
               <div className="quiz-media-field">
                 <span className="field-title">Question image <small>{activeQuestion.question_type === "image_multiple_choice" ? "required for this question type" : "optional"}</small></span>
@@ -616,40 +631,9 @@ export function QuizEditorPage() {
                 disabled={activeQuestion.options.length >= 6}
               ><Plus size={14} aria-hidden="true" /> Add answer choice</button>
             )}
-          </section>
-
-          <aside className="panel account-panel quiz-editor-settings">
-            <button className="button button-primary quiz-editor-save-button" type="submit" disabled={busy || uploadingMedia}>
-              {busy ? "Saving…" : form.status === "published" ? "Save and publish" : "Save quiz"}
-            </button>
-            <span className="eyebrow">Question options</span>
-            <label className="field">
-              <span>Answer type</span>
-              <select value={activeQuestion.question_type} onChange={(event) => changeQuestionType(activeQuestionIndex, event.target.value as QuizQuestionType)}>
-                {questionTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
-              </select>
-            </label>
-            <label className="field">
-              <span>Time limit</span>
-              <select value={activeQuestion.time_limit_seconds ?? 30} onChange={(event) => updateQuestion(activeQuestionIndex, { time_limit_seconds: Number(event.target.value) })}>
-                {questionTimeOptions.map((seconds) => <option key={seconds} value={seconds}>{seconds} seconds</option>)}
-              </select>
-            </label>
-            <label className="field">
-              <span>Points</span>
-              <select value={activeQuestion.point_value} onChange={(event) => updateQuestion(activeQuestionIndex, { point_value: Number(event.target.value) })}>
-                <option value={1000}>Standard · 1000</option>
-                <option value={2000}>Double · 2000</option>
-                <option value={0}>No points</option>
-              </select>
-            </label>
-            <div className="quiz-question-actions">
-              <button className="icon-button quiz-icon-button" type="button" aria-label="Move question up" onClick={() => moveQuestion(activeQuestionIndex, activeQuestionIndex - 1)} disabled={activeQuestionIndex === 0}><ArrowUp size={15} aria-hidden="true" /></button>
-              <button className="icon-button quiz-icon-button" type="button" aria-label="Move question down" onClick={() => moveQuestion(activeQuestionIndex, activeQuestionIndex + 1)} disabled={activeQuestionIndex === form.questions.length - 1}><ArrowDown size={15} aria-hidden="true" /></button>
-              <button className="icon-button quiz-icon-button" type="button" aria-label="Duplicate question" onClick={() => duplicateQuestion(activeQuestionIndex)} disabled={form.questions.length >= 50}><Copy size={14} aria-hidden="true" /></button>
-              <button className="icon-button quiz-delete-button" type="button" aria-label="Delete question" onClick={() => removeQuestion(activeQuestionIndex)} disabled={form.questions.length === 1}><Trash2 size={15} aria-hidden="true" /></button>
-            </div>
-            <details className="quiz-question-advanced">
+            </>
+            )}
+            <details className="quiz-question-advanced quiz-question-canvas-details">
               <summary>Explanation and sources</summary>
               <label className="field question-explanation-field">
                 <span>Explanation <small>Optional</small></span>
@@ -671,11 +655,11 @@ export function QuizEditorPage() {
                       <span>Page</span>
                       <input value={source.page_reference} onChange={(event) => updateQuestionSource(activeQuestionIndex, sourceIndex, "page_reference", event.target.value)} maxLength={40} placeholder="Page number" />
                     </label>
-                    <label className="field">
+                    <label className="field quiz-source-url">
                       <span>HTTPS source link</span>
                       <input type="url" value={source.source_url} onChange={(event) => updateQuestionSource(activeQuestionIndex, sourceIndex, "source_url", event.target.value)} maxLength={2048} placeholder="https://..." />
                     </label>
-                    <button className="text-button" type="button" onClick={() => updateQuestion(activeQuestionIndex, {
+                    <button className="text-button quiz-source-remove" type="button" onClick={() => updateQuestion(activeQuestionIndex, {
                       source_references: activeQuestion.source_references.filter((_, index) => index !== sourceIndex),
                     })}>Remove source</button>
                   </div>
@@ -690,6 +674,43 @@ export function QuizEditorPage() {
                 ><Plus size={14} aria-hidden="true" /> Add source</button>
               </fieldset>
             </details>
+          </section>
+
+          <aside className="panel account-panel quiz-editor-settings">
+            <button className="button button-primary quiz-editor-save-button" type="submit" disabled={busy || uploadingMedia}>
+              {busy ? "Saving…" : form.status === "published" ? "Save and publish" : "Save quiz"}
+            </button>
+            <span className="eyebrow">Question options</span>
+            <label className="field">
+              <span>Answer type</span>
+              <select value={activeQuestion.question_type} onChange={(event) => changeQuestionType(activeQuestionIndex, event.target.value as QuizQuestionType)}>
+                {questionTypes.map((type) => <option key={type.value} value={type.value}>{type.label}</option>)}
+              </select>
+            </label>
+            {activeQuestion.question_type !== "slide" && (
+              <>
+                <label className="field">
+                  <span>Time limit</span>
+                  <select value={activeQuestion.time_limit_seconds ?? 30} onChange={(event) => updateQuestion(activeQuestionIndex, { time_limit_seconds: Number(event.target.value) })}>
+                    {questionTimeOptions.map((seconds) => <option key={seconds} value={seconds}>{seconds} seconds</option>)}
+                  </select>
+                </label>
+                <label className="field">
+                  <span>Points</span>
+                  <select value={activeQuestion.point_value} onChange={(event) => updateQuestion(activeQuestionIndex, { point_value: Number(event.target.value) })}>
+                    <option value={1000}>Standard · 1000</option>
+                    <option value={2000}>Double · 2000</option>
+                    <option value={0}>No points</option>
+                  </select>
+                </label>
+              </>
+            )}
+            <div className="quiz-question-actions">
+              <button className="icon-button quiz-icon-button" type="button" aria-label="Move question up" onClick={() => moveQuestion(activeQuestionIndex, activeQuestionIndex - 1)} disabled={activeQuestionIndex === 0}><ArrowUp size={15} aria-hidden="true" /></button>
+              <button className="icon-button quiz-icon-button" type="button" aria-label="Move question down" onClick={() => moveQuestion(activeQuestionIndex, activeQuestionIndex + 1)} disabled={activeQuestionIndex === form.questions.length - 1}><ArrowDown size={15} aria-hidden="true" /></button>
+              <button className="icon-button quiz-icon-button" type="button" aria-label="Duplicate question" onClick={() => duplicateQuestion(activeQuestionIndex)} disabled={form.questions.length >= 50}><Copy size={14} aria-hidden="true" /></button>
+              <button className="icon-button quiz-delete-button" type="button" aria-label="Delete question" onClick={() => removeQuestion(activeQuestionIndex)} disabled={form.questions.length === 1}><Trash2 size={15} aria-hidden="true" /></button>
+            </div>
             <button className="button button-secondary quiz-editor-cancel-button" type="button" onClick={handleCancel}>Cancel</button>
           </aside>
         </div>
@@ -860,7 +881,7 @@ export function QuizEditorPage() {
               <code>Question · Answer 1 · Answer 2 · Answer 3 · Answer 4 · Correct Answer</code>
               <strong>Optional columns</strong>
               <code>Time Limit (Seconds): 10, 20, 30, 45, or 60 (default 30)</code>
-              <code>Points: 0, 1000, or 2000 (default 1000; only one doubled question)</code>
+              <code>Points: 0, 1000, or 2000 (default 1000; multiple questions can use doubled points)</code>
               <span>Correct Answer can be a number from 1–4 or the exact answer text. Formulas, blank answers, workbooks over 5 MB, or workbooks expanding beyond 20 MB are not supported. At least one question must award points.</span>
             </div>
             <label className="button button-primary quiz-import-file">

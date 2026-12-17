@@ -34,19 +34,18 @@ test("accepts exact-answer keys, allowed times, and no-point questions", () => {
   assert.equal(question.time_limit_seconds, 60);
 });
 
-test("rejects malformed rows and quiz-wide scoring combinations", () => {
+test("allows multiple doubled questions and rejects malformed rows", () => {
   assert.throws(
     () => parseQuizQuestionRows([headers, ["Question", "A", "B", "C", "D", "1", "15", "1000"]]),
     /time must be 10, 20, 30, 45, or 60/,
   );
-  assert.throws(
-    () => parseQuizQuestionRows([
-      headers,
-      ["First", "A", "B", "C", "D", "1", "20", "2000"],
-      ["Second", "A", "B", "C", "D", "1", "20", "2000"],
-    ]),
-    /Only one question can be doubled/,
-  );
+  const multipleDoublePoints = parseQuizQuestionRows([
+    headers,
+    ["First", "A", "B", "C", "D", "1", "20", "2000"],
+    ["Second", "A", "B", "C", "D", "1", "20", "2000"],
+  ]);
+  assert.equal(multipleDoublePoints.length, 2);
+  assert.ok(multipleDoublePoints.every((question) => question.point_value === 2000));
   assert.throws(
     () => parseQuizQuestionRows([
       headers,

@@ -285,6 +285,8 @@ Hosts must use a registered account and choose a published quiz they can access.
 
 Running host game rooms use a distraction-free full-screen view without site navigation or footer; the host’s **End quiz** control ends the game and returns to `/games`.
 
+Double-point questions show a **DOUBLE POINTS!!!** full-screen interstitial for seven seconds before the question. Information slides use a title and description with no answer choices or timer; in live games, students remain on the slide until the host selects **Next**.
+
 Usernames are 3–24 lowercase characters and may include letters, numbers, `@`, `*`, `_`, `.`, and `-`.
 
 The migration adds `live_games` to Supabase Realtime when the standard `supabase_realtime` publication exists. The app also polls while a game is running, so temporary Realtime disconnects do not prevent state recovery. If Anonymous Sign-Ins are disabled, guests cannot join; enable the Supabase Auth setting before deploying this phase.
@@ -395,7 +397,7 @@ Correct answers are not readable through the normal quiz/question APIs or sent t
 ## Test Phase 22
 
 1. Check for accounts over eight team memberships, resolve any results deliberately, then apply the Phase 20 migration after Phase 19. Confirm future joins are rejected at the limit and team owners can be classified as students or coaches.
-2. Create and publish a quiz with standard, doubled, and no-point questions and allowed per-question timers. Confirm only one question can be doubled, at least one must award points, live answers score correctly, and the host can skip a question.
+2. Create and publish a quiz with standard, doubled, and no-point questions and allowed per-question timers. Confirm multiple questions can be doubled, at least one must award points, live answers score correctly, and the host can skip a question.
 3. Import a formatted `.xlsx` using the quiz editor popup. Verify four answer columns, correct-answer matching, optional timer/point defaults, replacing existing questions, and clear rejection of formulas, malformed rows, invalid values, and oversized files.
 4. As a coach, approve a student for quiz assignment. Assign a published quiz to a team student and confirm its notification email arrives; remove approval and verify the student can no longer assign. Confirm team-member stats show individual completion and score data only to the assigned learner and team coaches/owners.
 5. Apply the assignment-email queue migration and configure the Google Apps Script described above. Assign a test quiz and verify it arrives from the script owner’s Google account. Check Apps Script **Executions** and the assignment’s delivery fields if a message fails; it will be retried after 15 minutes.

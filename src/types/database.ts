@@ -381,7 +381,8 @@ export type QuizQuestionType =
   | "multiple_choice"
   | "true_false"
   | "multiple_select"
-  | "image_multiple_choice";
+  | "image_multiple_choice"
+  | "slide";
 
 export type QuizQuestionPreview = {
   question_position: number;
@@ -604,7 +605,7 @@ export type LiveGameQuestion = {
   prompt: string;
   options: string[];
   correct_option_index: number;
-  question_type: "multiple_choice" | "true_false" | "multiple_select";
+  question_type: QuizQuestionType;
   correct_option_indices: number[];
   point_value: number;
 };

@@ -65,6 +65,7 @@ export function LiveGamePage() {
   const [pendingOptions, setPendingOptions] = useState<number[] | null>(null);
   const [earnedPoints, setEarnedPoints] = useState<number | null>(null);
   const [earnedPointsError, setEarnedPointsError] = useState<string | null>(null);
+  const [doublePointsKey, setDoublePointsKey] = useState<string | null>(null);
   const lastScoredQuestionKey = useRef<string | null>(null);
   const lastAutoAdvanceKey = useRef<string | null>(null);
   const pendingAutoAdvanceKey = useRef<string | null>(null);
@@ -181,6 +182,17 @@ export function LiveGamePage() {
       });
     return () => { active = false; };
   }, [game?.current_question_position, game?.game_id, game?.phase, isHost, ownPlayer?.player_id]);
+  useEffect(() => {
+    if (!game || game.status !== "running" || game.phase !== "question"
+      || game.question_type === "slide" || game.question_point_value !== 2000) {
+      setDoublePointsKey(null);
+      return;
+    }
+    const key = `${game.game_id}:${game.current_question_position}`;
+    setDoublePointsKey(key);
+    const timeoutId = window.setTimeout(() => setDoublePointsKey((current) => current === key ? null : current), 7000);
+    return () => window.clearTimeout(timeoutId);
+  }, [game?.game_id, game?.current_question_position, game?.phase, game?.question_point_value, game?.question_type, game?.status]);
   const activeDeadline = game?.phase === "results"
     ? game.results_deadline
     : game?.phase === "question" ? game.question_deadline : game?.results_deadline;
@@ -374,6 +386,8 @@ export function LiveGamePage() {
 
   const ownAnswerSubmitted = ownPlayer?.has_answered_current_question ?? false;
   const isMultiSelect = game.question_type === "multiple_select";
+  const isSlide = game.question_type === "slide";
+  const doublePointsVisible = doublePointsKey === `${game.game_id}:${game.current_question_position}`;
   const joinUrl = game.join_code
     ? `${window.location.origin}/games/join?pin=${encodeURIComponent(game.join_code)}`
     : null;
@@ -471,7 +485,11 @@ export function LiveGamePage() {
 
       {game.status === "running" && (
         <div className={`game-play-layout${isHost ? " game-play-host" : ""}${isStudentLive ? " game-play-student" : ""}`}>
-          {isStudentLive && game.phase === "results" ? (
+          {doublePointsVisible && game.phase === "question" ? (
+            <section className="game-double-points-screen" role="status" aria-live="assertive">
+              <span>DOUBLE POINTS!!!</span>
+            </section>
+          ) : isStudentLive && game.phase === "results" ? (
             <section className={`game-player-result-screen${ownPlayer?.your_answer_correct ? " is-correct" : ownAnswerSubmitted ? " is-incorrect" : " is-unanswered"}`}>
               <header className="game-player-result-topline">
                 <Link to="/games/join">Quit</Link>
@@ -542,16 +560,16 @@ export function LiveGamePage() {
           <>
             {isHost && (
               <div className="game-host-toolbar">
-                {game.phase === "question" && (
+                {game.phase === "question" && !isSlide && (
                   <button className="button button-secondary" type="button" disabled={busy} onClick={() => void handleSkipQuestion()}>
                     <SkipForward size={15} aria-hidden="true" /> Skip question
                   </button>
                 )}
-                <button className="button button-primary game-next-button" type="button" disabled={busy} onClick={() => void handleAdvance()}>
+                <button className="button button-primary game-next-button" type="button" disabled={busy} onClick={() => isSlide ? void handleSkipQuestion() : void handleAdvance()}>
                   {busy
                     ? "Updating…"
                     : game.phase === "question"
-                      ? "Reveal answer"
+                      ? isSlide ? "Next" : "Reveal answer"
                       : game.current_question_position === game.question_count ? "Finish game" : "Show leaderboard"}
                 </button>
               </div>
@@ -561,16 +579,29 @@ export function LiveGamePage() {
                 {isHost
                   ? <span>{game.phase === "results" ? "Results" : "Question"} {game.current_question_position} of {game.question_count}</span>
                   : <span className="sr-only">Question {game.current_question_position} of {game.question_count}</span>}
-                <span className={`game-timer${secondsLeft <= 5 && game.phase === "question" ? " game-timer-urgent" : ""}`}>
-                  <Timer size={16} aria-hidden="true" />
-                  {game.phase === "results" && !game.auto_advance ? "Results" : `${secondsLeft}s`}
-                </span>
+                {!isSlide && (
+                  <span className={`game-timer${secondsLeft <= 5 && game.phase === "question" ? " game-timer-urgent" : ""}`}>
+                    <Timer size={16} aria-hidden="true" />
+                    {game.phase === "results" && !game.auto_advance ? "Results" : `${secondsLeft}s`}
+                  </span>
+                )}
               </div>
-              <div className="game-timer-track" aria-hidden="true">
-                <span style={{ width: `${Math.min(100, Math.max(0, (secondsLeft / timerProgressTotal) * 100))}%` }} />
-              </div>
-              <h2>{game.question_prompt}</h2>
-              {isMultiSelect && <p className="game-question-instruction">Select all that apply.</p>}
+              {!isSlide && (
+                <div className="game-timer-track" aria-hidden="true">
+                  <span style={{ width: `${Math.min(100, Math.max(0, (secondsLeft / timerProgressTotal) * 100))}%` }} />
+                </div>
+              )}
+              {isSlide ? (
+                <div className="game-slide-content">
+                  <h2>{game.question_prompt}</h2>
+                  <p>{game.question_options?.[0] ?? ""}</p>
+                </div>
+              ) : (
+                <>
+                  <h2>{game.question_prompt}</h2>
+                  {isMultiSelect && <p className="game-question-instruction">Select all that apply.</p>}
+                </>
+              )}
 
             {game.phase === "question" && isHost && ownAnswerSubmitted && (
               <div className="game-answer-waiting" role="status" aria-live="polite">
@@ -582,7 +613,7 @@ export function LiveGamePage() {
               </div>
             )}
 
-            {game.phase === "question" && game.question_options && (!ownAnswerSubmitted || !isHost) && (
+            {game.phase === "question" && !isSlide && game.question_options && (!ownAnswerSubmitted || !isHost) && (
               <>
                 <div className="game-answer-options">
                   {game.question_options.map((option, index) => {

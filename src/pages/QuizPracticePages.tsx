@@ -468,7 +468,7 @@ export function QuizTakePage() {
   }
 
   async function handleContinue() {
-    if (!attemptId || !feedback || !currentQuestion) return;
+    if (!attemptId || !currentQuestion || (!feedback && currentQuestion.question_type !== "slide")) return;
     setBusy(true);
     setError(null);
     if (currentIndex === questions.length - 1) {
@@ -520,33 +520,39 @@ export function QuizTakePage() {
               <span className="question-number">Question {currentIndex + 1} of {questions.length}</span>
               <span className="question-prompt">{currentQuestion.prompt}</span>
             </legend>
-            {currentQuestion.image_url && <img className="quiz-question-image" src={currentQuestion.image_url} alt="" />}
-            <p className="quiz-question-help">
-              {currentQuestion.question_type === "multiple_select" ? "Select every answer that applies." : "Choose one answer."}
-            </p>
-            <div className="quiz-answer-options">
-              {currentQuestion.options.map((option, optionIndex) => (
-                <label
-                  className={`quiz-answer-choice${selectedIndices.includes(optionIndex) ? " is-selected" : ""}`}
-                  key={optionIndex}
-                >
-                  <input
-                    type={currentQuestion.question_type === "multiple_select" ? "checkbox" : "radio"}
-                    name={currentQuestion.question_id}
-                    value={optionIndex}
-                    checked={selectedIndices.includes(optionIndex)}
-                    disabled={Boolean(feedback) || busy}
-                    onChange={(event) => setSelectedIndices((selected) => {
-                      if (currentQuestion.question_type !== "multiple_select") return [optionIndex];
-                      return event.target.checked
-                        ? [...selected, optionIndex].sort((a, b) => a - b)
-                        : selected.filter((index) => index !== optionIndex);
-                    })}
-                  />
-                  <span>{option}</span>
-                </label>
-              ))}
-            </div>
+            {currentQuestion.question_type === "slide" ? (
+              <p className="quiz-slide-description">{currentQuestion.options[0] ?? ""}</p>
+            ) : (
+              <>
+                {currentQuestion.image_url && <img className="quiz-question-image" src={currentQuestion.image_url} alt="" />}
+                <p className="quiz-question-help">
+                  {currentQuestion.question_type === "multiple_select" ? "Select every answer that applies." : "Choose one answer."}
+                </p>
+                <div className="quiz-answer-options">
+                  {currentQuestion.options.map((option, optionIndex) => (
+                    <label
+                      className={`quiz-answer-choice${selectedIndices.includes(optionIndex) ? " is-selected" : ""}`}
+                      key={optionIndex}
+                    >
+                      <input
+                        type={currentQuestion.question_type === "multiple_select" ? "checkbox" : "radio"}
+                        name={currentQuestion.question_id}
+                        value={optionIndex}
+                        checked={selectedIndices.includes(optionIndex)}
+                        disabled={Boolean(feedback) || busy}
+                        onChange={(event) => setSelectedIndices((selected) => {
+                          if (currentQuestion.question_type !== "multiple_select") return [optionIndex];
+                          return event.target.checked
+                            ? [...selected, optionIndex].sort((a, b) => a - b)
+                            : selected.filter((index) => index !== optionIndex);
+                        })}
+                      />
+                      <span>{option}</span>
+                    </label>
+                  ))}
+                </div>
+              </>
+            )}
             {feedback && (
               <div className={`quiz-answer-feedback${feedback.is_correct ? " is-correct" : " is-incorrect"}`} role="status">
                 <strong>{feedback.is_correct ? "Correct!" : "Not quite."}</strong>
@@ -556,8 +562,8 @@ export function QuizTakePage() {
           </fieldset>
         )}
         <div className="quiz-submit-row">
-          <span>{currentIndex + (feedback ? 1 : 0)} of {questions.length} answered</span>
-          {feedback ? (
+          <span>{currentIndex + (feedback || currentQuestion?.question_type === "slide" ? 1 : 0)} of {questions.length} {currentQuestion?.question_type === "slide" ? "viewed" : "answered"}</span>
+          {feedback || currentQuestion?.question_type === "slide" ? (
             <button className="button button-primary" type="button" onClick={() => void handleContinue()} disabled={busy}>
               {busy && currentIndex === questions.length - 1
                 ? "Finishing…"

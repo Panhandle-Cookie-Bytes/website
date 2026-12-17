@@ -210,9 +210,6 @@ export function parseQuizQuestionRows(rows: string[][]): QuizQuestionInput[] {
   }
 
   if (!questions.length) throw new Error("Add at least one question below the header row.");
-  if (questions.filter((question) => question.point_value === 2000).length > 1) {
-    throw new Error("Only one question can be doubled in a quiz.");
-  }
   if (questions.every((question) => question.point_value === 0)) {
     throw new Error("At least one question must award points.");
   }
