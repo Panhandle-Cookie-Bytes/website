@@ -13,7 +13,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useAuth } from "../contexts/AuthContext";
-import { ErrorDialog } from "../components/ErrorDialog";
+import { ErrorDialog, useErrorDialog } from "../components/ErrorDialog";
 import { useSiteDialog } from "../components/SiteDialog";
 import { FIRST_TOPIC_SUGGESTIONS, QUIZ_CATEGORIES, QUIZ_DIFFICULTIES } from "../content/quizTaxonomy";
 import { createQuiz, getQuizEditor, updateQuiz, type QuizChanges } from "../services/quizService";
@@ -99,6 +99,7 @@ export function QuizEditorPage() {
   const { quizId } = useParams();
   const isEditing = Boolean(quizId);
   const { confirm } = useSiteDialog();
+  const { showError } = useErrorDialog();
   const { user } = useAuth();
   const navigate = useNavigate();
   const [form, setForm] = useState<QuizChanges>(makeInitialForm);
@@ -201,7 +202,7 @@ export function QuizEditorPage() {
   function toggleTopic(topic: string) {
     const selected = form.tags.includes(topic);
     if (!selected && form.tags.length >= 10) {
-      setError("Use up to 10 tags, including suggested topics.");
+      showError("Use up to 10 tags, including suggested topics.");
       return;
     }
     updateForm("tags", selected ? form.tags.filter((tag) => tag !== topic) : [...form.tags, topic]);
@@ -265,6 +266,7 @@ export function QuizEditorPage() {
       options,
       correct_indices: correctIndices,
       correct_index: correctIndices[0] ?? 0,
+      point_value: questionType === "slide" ? 0 : question.point_value === 0 ? 1000 : question.point_value,
     });
   }
 
@@ -344,7 +346,7 @@ export function QuizEditorPage() {
         updateQuestion(questionIndex, { image_path: path, image_url: url });
       }
     } catch (uploadError) {
-      setError(getErrorMessage(uploadError, "Could not upload this image."));
+      showError(getErrorMessage(uploadError, "Could not upload this image."));
     } finally {
       setUploadingMedia(false);
     }
@@ -362,25 +364,24 @@ export function QuizEditorPage() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setError(null);
     if (!user) {
-      setError("Sign in before saving a quiz.");
+      showError("Sign in before saving a quiz.");
       return;
     }
     if (!form.title.trim() || !form.category.trim()) {
-      setError("Add a quiz title and category before saving.");
+      showError("Add a quiz title and category before saving.");
       return;
     }
     if (form.visibility === "team" && !form.team_id) {
-      setError("Choose a team before making this quiz team-only.");
+      showError("Choose a team before making this quiz team-only.");
       return;
     }
     if (form.tags.length > 10 || form.tags.some((tag) => tag.length > 30)) {
-      setError("Use up to 10 tags, each no longer than 30 characters.");
+      showError("Use up to 10 tags, each no longer than 30 characters.");
       return;
     }
     if (form.questions.length < 1 || form.questions.length > 50) {
-      setError("A quiz must have between 1 and 50 questions.");
+      showError("A quiz must have between 1 and 50 questions.");
       return;
     }
     const cleanedQuestions = form.questions.map((question) => {
@@ -400,9 +401,9 @@ export function QuizEditorPage() {
       || question.prompt.length > 500
       || (question.question_type !== "slide" && (question.options.length < 2 || question.options.length > 6))
       || (question.question_type !== "slide" && question.options.some((option) => !option || option.length > 200))
-      || question.correct_indices.length < 1
-      || (isSingleAnswerType(question.question_type) && question.correct_indices.length !== 1)
-      || question.correct_indices.some((index) => index < 0 || index >= question.options.length)
+      || (question.question_type !== "slide" && question.correct_indices.length < 1)
+      || (question.question_type !== "slide" && isSingleAnswerType(question.question_type) && question.correct_indices.length !== 1)
+      || (question.question_type !== "slide" && question.options.length > 0 && question.correct_indices.some((index) => index < 0 || index >= question.options.length))
       || (question.question_type === "true_false"
         && (question.options[0] !== "True" || question.options[1] !== "False"))
       || (question.question_type === "image_multiple_choice" && !question.image_path)
@@ -412,11 +413,11 @@ export function QuizEditorPage() {
       || (question.question_type === "slide"
         && (!question.prompt.trim() || !question.options[0]?.trim() || question.options[0].length > 2000)));
     if (invalidQuestionIndex !== -1) {
-      setError(`Please complete question ${invalidQuestionIndex + 1}; check its choices, correct answer, points, and image.`);
+      showError(`Please complete question ${invalidQuestionIndex + 1}; check its choices, correct answer, points, and image.`);
       return;
     }
     if (cleanedQuestions.every((question) => question.point_value === 0)) {
-      setError("At least one question must award points.");
+      showError("At least one question must award points.");
       return;
     }
 
@@ -429,7 +430,7 @@ export function QuizEditorPage() {
       setSavedSnapshot(snapshotForm(changes));
       navigate(`/quizzes/${savedQuizId}`, { replace: true });
     } catch (saveError) {
-      setError(getErrorMessage(saveError, "Could not save your quiz."));
+      showError(getErrorMessage(saveError, "Could not save your quiz."));
     } finally {
       setBusy(false);
     }
@@ -438,14 +439,13 @@ export function QuizEditorPage() {
   async function handleSpreadsheetImport(file: File | undefined) {
     if (!file) return;
     setImportBusy(true);
-    setError(null);
     try {
       const questions = await importQuizSpreadsheet(file);
       setForm((existing) => ({ ...existing, questions }));
       setActiveQuestionIndex(0);
       setImportOpen(false);
     } catch (importError) {
-      setError(getErrorMessage(importError, "The spreadsheet could not be imported."));
+      showError(getErrorMessage(importError, "The spreadsheet could not be imported."));
     } finally {
       setImportBusy(false);
     }
@@ -484,7 +484,6 @@ export function QuizEditorPage() {
         <h1>{isEditing ? "Edit your quiz" : "Create a quiz"}</h1>
         <p>Build a polished quiz, preview it as a learner, and save your work as a draft or publish it.</p>
       </header>
-      {error && <ErrorDialog message={error} />}
 
       <form className="quiz-editor-form" onSubmit={(event) => void handleSubmit(event)}>
         <div className="quiz-editor-topbar">

@@ -9,12 +9,14 @@ interface ErrorEntry {
 interface ErrorDialogContextValue {
   registerError: (id: string, message: string) => () => void;
   dismissError: (id: string) => void;
+  showError: (message: string) => void;
 }
 
 const ErrorDialogContext = createContext<ErrorDialogContextValue | null>(null);
 
 export function ErrorDialogProvider({ children }: PropsWithChildren) {
   const [errors, setErrors] = useState<ErrorEntry[]>([]);
+  const nextId = useRef(0);
   const registerError = useCallback((id: string, message: string) => {
     setErrors((current) => [...current.filter((error) => error.id !== id), { id, message }]);
     return () => setErrors((current) => current.filter((error) => error.id !== id));
@@ -22,7 +24,11 @@ export function ErrorDialogProvider({ children }: PropsWithChildren) {
   const dismissError = useCallback((id: string) => {
     setErrors((current) => current.filter((error) => error.id !== id));
   }, []);
-  const contextValue = useMemo(() => ({ registerError, dismissError }), [registerError, dismissError]);
+  const showError = useCallback((message: string) => {
+    const id = `error-${++nextId.current}`;
+    setErrors((current) => [...current, { id, message }]);
+  }, []);
+  const contextValue = useMemo(() => ({ registerError, dismissError, showError }), [registerError, dismissError, showError]);
   const activeError = errors[0];
 
   return (
@@ -49,6 +55,12 @@ export function ErrorDialog({ message }: { message: string }) {
   }, [context, id, message]);
 
   return null;
+}
+
+export function useErrorDialog() {
+  const context = useContext(ErrorDialogContext);
+  if (!context) throw new Error("useErrorDialog must be used within ErrorDialogProvider.");
+  return context;
 }
 
 function AlertDialog({ message, onDismiss }: { message: string; onDismiss: () => void }) {

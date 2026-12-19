@@ -131,7 +131,7 @@ begin
             item.value ->> 'prompt',
             'options',
             case when item.value ->> 'question_type' = 'slide'
-                then '[\" \"]'::jsonb
+                then '["Slide","Slide"]'::jsonb
                 else item.value -> 'options' end,
             'correct_index',
             0,
