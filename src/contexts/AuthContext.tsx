@@ -42,15 +42,21 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setLoading(false);
       return;
     }
+    const client = supabase;
 
     let active = true;
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: { subscription } } = client.auth.onAuthStateChange((_event, session) => {
       if (active) setUser(session?.user ?? null);
     });
 
-    void supabase.auth.getSession().then(({ data, error }) => {
+    void client.auth.getSession().then(({ data, error }) => {
       if (!active) return;
-      if (error) setProfileError(error.message);
+      if (error) {
+        setProfileError(error.message);
+        void client.auth.signOut().catch(() => undefined).finally(() => {
+          if (active) setUser(null);
+        });
+      }
       setUser(data.session?.user ?? null);
       setLoading(false);
     }).catch((error: unknown) => {
@@ -85,7 +91,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (active) setProfile(nextProfile);
     }).catch((error: unknown) => {
       if (active) {
-        setProfileError(error instanceof Error ? error.message : "Could not load your profile.");
+        const message = error instanceof Error ? error.message : "Could not load your profile.";
+        setProfileError(message);
+        if (!user.is_anonymous && supabase) {
+          void supabase.auth.signOut().catch(() => {
+            if (active) setUser(null);
+          }).finally(() => {
+            if (active) setUser(null);
+          });
+        }
       }
     }).finally(() => {
       if (active) setProfileLoading(false);
@@ -134,7 +148,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setProfile(nextProfile);
       setProfileError(null);
     } catch (error) {
-      setProfileError(error instanceof Error ? error.message : "Could not load your profile.");
+      const message = error instanceof Error ? error.message : "Could not load your profile.";
+      setProfileError(message);
+      if (!user.is_anonymous && supabase) {
+        try {
+          await supabase.auth.signOut();
+        } finally {
+          setUser(null);
+        }
+      }
       throw error;
     } finally {
       setProfileLoading(false);

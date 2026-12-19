@@ -10,7 +10,7 @@ const APP_VERSION = "0.4.0";
 const BUG_REPORT_FORM_URL = "https://docs.google.com/forms/d/e/1FAIpQLSdfqRUryYxVs2obwgptvPGh4v2HiiaZ_txvO4NGqeD-Zd5W1A/viewform?usp=publish-editor";
 
 export function SiteLayout() {
-  const { user, profile, isPlatformAdmin, signOut } = useAuth();
+  const { user, profile, profileLoading, profileError, isPlatformAdmin, signOut } = useAuth();
   const { preference, setPreference } = useAppearance();
   const [menuOpen, setMenuOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
@@ -104,6 +104,11 @@ export function SiteLayout() {
                   </>
                 )}
               </>
+            )}
+            {user && !user.is_anonymous && !profileLoading && (!profile || profileError) && (
+              <button className="button button-secondary nav-signout" type="button" onClick={() => void handleSignOut()}>
+                <LogOut size={15} aria-hidden="true" /> Sign out
+              </button>
             )}
           </nav>
           {user && !user.is_anonymous && (

@@ -169,6 +169,7 @@ p { color: var(--muted); }
 .account-menu-appearance { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; padding: 9px 11px; color: var(--soft); font-size: 13px; }
 .account-menu-appearance select { min-height: 34px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; color: var(--white); background: var(--ink); font: inherit; }
 .nav-join { min-height: 36px; padding: 0 12px; white-space: nowrap; }
+.nav-signout { display: inline-flex; min-height: 36px; align-items: center; justify-content: center; gap: 7px; padding: 0 12px; white-space: nowrap; }
 
 .button {
   display: inline-flex;
