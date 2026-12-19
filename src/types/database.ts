@@ -1679,15 +1679,16 @@ export interface Database {
           _timer_seconds?: number;
           _auto_advance?: boolean;
           _speed_bonus_enabled?: boolean;
+          _host_session_id?: string;
         };
         Returns: { game_id: string; join_code: string }[];
       };
       join_live_game: {
-        Args: { _join_code: string; _display_name: string };
+        Args: { _join_code: string; _display_name: string; _participant_session_id: string };
         Returns: string;
       };
       get_live_game_snapshot: {
-        Args: { _game_id: string };
+        Args: { _game_id: string; _participant_session_id: string };
         Returns: LiveGameSnapshotRow[];
       };
       start_live_game: {
@@ -1699,7 +1700,8 @@ export interface Database {
           _game_id: string;
           _question_position: number;
           _selected_option_indices: number[];
-          _selected_option_index?: number;
+          _selected_option_index?: number | null;
+          _participant_session_id?: string;
         };
         Returns: undefined;
       };

@@ -7,6 +7,18 @@ export interface LiveGameOptions {
   autoAdvance: boolean;
 }
 
+export function getLiveGameParticipantSessionId(): string {
+  const storageKey = "live-game-participant-session";
+  let sessionId = window.sessionStorage.getItem(storageKey);
+  if (!sessionId) {
+    sessionId = typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
+    window.sessionStorage.setItem(storageKey, sessionId);
+  }
+  return sessionId;
+}
+
 export async function createLiveGame(
   quizId: string,
   options: LiveGameOptions = {
@@ -19,6 +31,7 @@ export async function createLiveGame(
     _timer_seconds: options.timerSeconds,
     _auto_advance: options.autoAdvance,
     _speed_bonus_enabled: true,
+    _host_session_id: getLiveGameParticipantSessionId(),
   });
   if (error) throw error;
   const result = data[0];
@@ -41,8 +54,9 @@ export async function ensureLiveGameSession(): Promise<User> {
 export async function joinLiveGame(joinCode: string, displayName: string): Promise<string> {
   await ensureLiveGameSession();
   const { data, error } = await requireSupabase().rpc("join_live_game", {
-    _join_code: joinCode.trim().toUpperCase(),
+    _join_code: joinCode.trim(),
     _display_name: displayName.trim(),
+    _participant_session_id: getLiveGameParticipantSessionId(),
   });
   if (error) throw error;
   if (!data) throw new Error("The game could not be joined. Check the code and try again.");
@@ -62,6 +76,7 @@ export async function linkLiveGameAccount(gameId: string, provider: Provider): P
 export async function getLiveGameSnapshot(gameId: string): Promise<LiveGameSnapshotRow[]> {
   const { data, error } = await requireSupabase().rpc("get_live_game_snapshot", {
     _game_id: gameId,
+    _participant_session_id: getLiveGameParticipantSessionId(),
   });
   if (error) throw error;
   if (!data.length) throw new Error("This game could not be found or is unavailable to your account.");
@@ -82,6 +97,8 @@ export async function submitLiveGameAnswer(
     _game_id: gameId,
     _question_position: questionPosition,
     _selected_option_indices: selectedOptionIndices,
+    _selected_option_index: null,
+    _participant_session_id: getLiveGameParticipantSessionId(),
   });
   if (error) throw error;
 }
