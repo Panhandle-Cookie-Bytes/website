@@ -1,4 +1,3 @@
-import type { Provider } from "@supabase/supabase-js";
 import { requireSupabase } from "../lib/supabase";
 
 function authCallbackUrl(path: string, returnTo?: string) {
@@ -30,7 +29,7 @@ export async function signUp(
   });
 }
 
-export async function signInWithProvider(provider: Provider, returnTo?: string) {
+export async function signInWithProvider(provider: "google", returnTo?: string) {
   return requireSupabase().auth.signInWithOAuth({
     provider,
     options: { redirectTo: authCallbackUrl("/auth/callback", returnTo) },

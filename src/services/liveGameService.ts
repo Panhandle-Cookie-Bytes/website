@@ -1,6 +1,6 @@
 import { requireSupabase } from "../lib/supabase";
 import type { LiveGameSnapshotRow } from "../types/database";
-import type { Provider, User } from "@supabase/supabase-js";
+import type { User } from "@supabase/supabase-js";
 
 export interface LiveGameOptions {
   timerSeconds: number;
@@ -63,7 +63,7 @@ export async function joinLiveGame(joinCode: string, displayName: string): Promi
   return data;
 }
 
-export async function linkLiveGameAccount(gameId: string, provider: Provider): Promise<void> {
+export async function linkLiveGameAccount(gameId: string, provider: "google"): Promise<void> {
   const redirectTo = new URL("/auth/callback", window.location.origin);
   redirectTo.searchParams.set("next", `/games/${gameId}`);
   const { error } = await requireSupabase().auth.linkIdentity({

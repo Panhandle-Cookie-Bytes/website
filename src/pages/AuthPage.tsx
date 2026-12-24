@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
-import { Github, Mail } from "lucide-react";
+import { Mail } from "lucide-react";
 import { ErrorDialog } from "../components/ErrorDialog";
 import { PasswordField } from "../components/PasswordField";
 import { resendSignupConfirmation, signIn, signInWithProvider, signUp } from "../services/authService";
@@ -81,7 +81,7 @@ export function AuthPage({ mode }: AuthPageProps) {
     }
   }
 
-  async function handleProvider(provider: "google" | "github") {
+  async function handleProvider(provider: "google") {
     setBusy(true);
     setMessage(null);
     try {
@@ -139,9 +139,6 @@ export function AuthPage({ mode }: AuthPageProps) {
         <div className="oauth-actions">
           <button className="button button-oauth" type="button" disabled={busy || !supabase} onClick={() => void handleProvider("google")}>
             <span className="google-g" aria-hidden="true">G</span> Continue with Google
-          </button>
-          <button className="button button-oauth" type="button" disabled={busy || !supabase} onClick={() => void handleProvider("github")}>
-            <Github size={17} aria-hidden="true" /> Continue with GitHub
           </button>
         </div>
         <div className="auth-divider"><span>or with email</span></div>

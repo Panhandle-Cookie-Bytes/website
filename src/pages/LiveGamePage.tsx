@@ -55,7 +55,7 @@ export function LiveGamePage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [removingPlayerId, setRemovingPlayerId] = useState<string | null>(null);
-  const [linkingProvider, setLinkingProvider] = useState<"google" | "github" | null>(null);
+  const [linkingProvider, setLinkingProvider] = useState<"google" | null>(null);
   const [linkMessage, setLinkMessage] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [realtimeError, setRealtimeError] = useState<string | null>(null);
@@ -357,14 +357,14 @@ export function LiveGamePage() {
     }
   }
 
-  async function handleLinkAccount(provider: "google" | "github") {
+  async function handleLinkAccount(provider: "google") {
     if (!game) return;
     setLinkingProvider(provider);
     setLinkMessage(null);
     setError(null);
     try {
       await linkLiveGameAccount(game.game_id, provider);
-      setLinkMessage(`Continue with ${provider === "google" ? "Google" : "GitHub"} to connect your account.`);
+      setLinkMessage("Continue with Google to connect your account.");
     } catch (linkError) {
       setError(linkError instanceof Error ? linkError.message : "Could not connect your account.");
       setLinkingProvider(null);
@@ -734,9 +734,6 @@ export function LiveGamePage() {
               <div className="game-link-buttons">
                 <button className="button button-secondary" type="button" disabled={linkingProvider !== null} onClick={() => void handleLinkAccount("google")}>
                   {linkingProvider === "google" ? "Connecting…" : "Connect Google"}
-                </button>
-                <button className="button button-secondary" type="button" disabled={linkingProvider !== null} onClick={() => void handleLinkAccount("github")}>
-                  {linkingProvider === "github" ? "Connecting…" : "Connect GitHub"}
                 </button>
               </div>
             </div>
