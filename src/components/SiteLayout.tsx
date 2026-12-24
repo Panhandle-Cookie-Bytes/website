@@ -189,7 +189,14 @@ export function SiteLayout() {
           <span className="site-version">Version {APP_VERSION}</span>
         </div>
         <div className="footer-bottom">
-          <span>Independent community project. FIRST® is a registered trademark of For Inspiration and Recognition of Science and Technology.</span>
+          <span>
+            Robotics Quizzes is a free community project and is not affiliated with,
+            endorsed by, or sponsored by FIRST® or any FIRST® program, including
+            FIRST® LEGO® League (FLL), FIRST® Tech Challenge (FTC), and FIRST®
+            Robotics Competition (FRC). FIRST®, FLL®, FTC®, and FRC® are registered
+            trademarks of FIRST® (<a href="https://www.firstinspires.org" target="_blank" rel="noopener noreferrer">www.firstinspires.org</a>),
+            which does not oversee, endorse, or control this project or its content.
+          </span>
           <span>© {new Date().getFullYear()} Robotics Quizzes</span>
         </div>
       </footer>
