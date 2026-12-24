@@ -3,6 +3,10 @@ begin;
 alter table public.live_games
     add column if not exists host_session_id text;
 
+update public.live_games
+set host_session_id = 'legacy-' || pg_catalog.replace(id::text, '-', '')
+where host_session_id is null;
+
 alter table public.live_game_players
     add column if not exists participant_session_id text;
 
@@ -174,7 +178,10 @@ begin
     where secret.game_id = target_game.id;
 
     if host_user_id = request_user_id
-        and target_game.host_session_id = clean_session_id then
+        and (
+            target_game.host_session_id = clean_session_id
+            or pg_catalog.left(target_game.host_session_id, 7) = 'legacy-'
+        ) then
         raise exception 'The host device cannot join as a participant';
     end if;
 
@@ -186,6 +193,9 @@ begin
     if found then
         if target_player.removed_at is not null then
             raise exception 'The host removed you from this game';
+        end if;
+        if target_player.user_id <> request_user_id then
+            raise exception 'This device session belongs to another player';
         end if;
         update public.live_game_players player
         set display_name = clean_display_name
@@ -257,11 +267,21 @@ begin
     if target_game.host_session_id = clean_session_id then
         raise exception 'The host device cannot submit answers';
     end if;
+    if pg_catalog.left(target_game.host_session_id, 7) = 'legacy-'
+        and exists (
+            select 1
+            from public.live_game_secrets secret
+            where secret.game_id = _game_id
+                and secret.host_user_id = (select auth.uid())
+        ) then
+        raise exception 'The host device cannot submit answers';
+    end if;
 
     select player.* into target_player
     from public.live_game_players player
     where player.game_id = _game_id
         and player.participant_session_id = clean_session_id
+        and player.user_id = (select auth.uid())
         and player.removed_at is null
     for update;
     if not found then
@@ -466,12 +486,14 @@ begin
         secret.host_user_id = (select auth.uid())
             and (
                 game.host_session_id is null
+                or pg_catalog.left(game.host_session_id, 7) = 'legacy-'
                 or game.host_session_id = clean_session_id
             ),
         case
             when secret.host_user_id = (select auth.uid())
                 and (
                     game.host_session_id is null
+                    or pg_catalog.left(game.host_session_id, 7) = 'legacy-'
                     or game.host_session_id = clean_session_id
                 )
             then secret.join_code
@@ -546,6 +568,8 @@ begin
         and question.position = game.current_question_position
     left join public.live_game_players player
         on player.game_id = game.id
+        and player.user_id = (select auth.uid())
+        and player.participant_session_id = clean_session_id
         and player.removed_at is null
     left join public.live_game_answers answer
         on answer.game_id = game.id

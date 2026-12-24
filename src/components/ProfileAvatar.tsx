@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { CircleUserRound } from "lucide-react";
 import { getAvatarUrl } from "../services/profileService";
+import { getErrorMessage } from "../utils/errorMessage";
 
 interface ProfileAvatarProps {
   path: string | null;
@@ -20,7 +21,7 @@ export function ProfileAvatar({ path, name, size = "large" }: ProfileAvatarProps
       void getAvatarUrl(path).then((signedUrl) => {
         if (active) setUrl(signedUrl);
       }).catch((loadError: unknown) => {
-        if (active) setError(loadError instanceof Error ? loadError.message : "The profile image could not be loaded.");
+        if (active) setError(getErrorMessage(loadError, "The profile image could not be loaded."));
       });
     }
     return () => {

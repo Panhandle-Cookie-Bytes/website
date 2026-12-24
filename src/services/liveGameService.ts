@@ -9,12 +9,12 @@ export interface LiveGameOptions {
 
 export function getLiveGameParticipantSessionId(): string {
   const storageKey = "live-game-participant-session";
-  let sessionId = window.sessionStorage.getItem(storageKey);
+  let sessionId = window.localStorage.getItem(storageKey);
   if (!sessionId) {
     sessionId = typeof crypto.randomUUID === "function"
       ? crypto.randomUUID()
       : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`;
-    window.sessionStorage.setItem(storageKey, sessionId);
+    window.localStorage.setItem(storageKey, sessionId);
   }
   return sessionId;
 }

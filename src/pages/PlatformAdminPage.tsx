@@ -34,6 +34,7 @@ import type {
   PlatformAdminUser,
   QuizReportStatus,
 } from "../types/database";
+import { getErrorMessage } from "../utils/errorMessage";
 
 type AdminTab = "overview" | "users" | "teams" | "quizzes" | "reports";
 
@@ -44,14 +45,6 @@ const ADMIN_TABS: { id: AdminTab; label: string }[] = [
   { id: "quizzes", label: "Public quizzes" },
   { id: "reports", label: "Reports" },
 ];
-
-function getErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof Error) return error.message;
-  if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string") {
-    return error.message;
-  }
-  return fallback;
-}
 
 function formatDate(value: string | null): string {
   if (!value) return "Never";

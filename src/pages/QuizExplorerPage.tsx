@@ -5,6 +5,7 @@ import { ErrorDialog } from "../components/ErrorDialog";
 import { QUIZ_CATEGORIES, QUIZ_DIFFICULTIES } from "../content/quizTaxonomy";
 import { listPublicQuizzes, type QuizExplorerSort } from "../services/quizExplorerService";
 import type { Program, QuizDifficulty, QuizExplorerRow } from "../types/database";
+import { getErrorMessage } from "../utils/errorMessage";
 
 const programs: Program[] = ["FLL", "FTC", "FRC", "General FIRST"];
 const pageSize = 24;
@@ -15,14 +16,6 @@ const sortOptions: { value: QuizExplorerSort; label: string }[] = [
   { value: "most_played", label: "Most played" },
   { value: "shortest", label: "Shortest quizzes" },
 ];
-
-function getErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof Error) return error.message;
-  if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string") {
-    return error.message;
-  }
-  return fallback;
-}
 
 export function QuizExplorerPage() {
   const [quizzes, setQuizzes] = useState<QuizExplorerRow[]>([]);

@@ -22,6 +22,7 @@ import { ErrorDialog } from "../components/ErrorDialog";
 import { getHomeDashboardStats, getHomeRecentActivity, listPopularPublicQuizzes, type HomeActivity, type HomeDashboardStats, type PopularQuiz } from "../services/homeService";
 import { listAccessibleQuizzes, type QuizListItem } from "../services/quizService";
 import { canCreateQuizzes, listMyTeams, type MyTeam } from "../services/teamService";
+import { getErrorMessage, loadNamedSection } from "../utils/errorMessage";
 import type { Program } from "../types/database";
 
 const features = [
@@ -62,23 +63,6 @@ interface DashboardData {
   quizzes: QuizListItem[];
   stats: HomeDashboardStats;
   activity: HomeActivity[];
-}
-
-function getErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof Error) return error.message;
-  if (typeof error === "object" && error !== null && "message" in error) {
-    const message = error.message;
-    if (typeof message === "string" && message.length > 0) return message;
-  }
-  return fallback;
-}
-
-async function loadDashboardSection<T>(name: string, load: () => Promise<T>): Promise<T> {
-  try {
-    return await load();
-  } catch (error) {
-    throw new Error(`${name}: ${getErrorMessage(error, "request failed")}`);
-  }
 }
 
 function PopularQuizCards({ quizzes, loading, error }: {
@@ -143,10 +127,10 @@ function DashboardHome({ displayName, userId, preferredProgram, profileError }: 
     setLoading(true);
     setError(null);
     void Promise.all([
-      loadDashboardSection("Teams", () => listMyTeams(userId)),
-      loadDashboardSection("Quizzes", () => listAccessibleQuizzes(userId)),
-      loadDashboardSection("Statistics", getHomeDashboardStats),
-      loadDashboardSection("Recent activity", getHomeRecentActivity),
+      loadNamedSection("Teams", () => listMyTeams(userId)),
+      loadNamedSection("Quizzes", () => listAccessibleQuizzes(userId)),
+      loadNamedSection("Statistics", getHomeDashboardStats),
+      loadNamedSection("Recent activity", getHomeRecentActivity),
     ]).then(([teams, quizzes, stats, activity]) => {
       if (active) setData({ teams, quizzes, stats, activity });
     }).catch((loadError: unknown) => {

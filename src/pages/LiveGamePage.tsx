@@ -210,10 +210,10 @@ export function LiveGamePage() {
   }, [deadlineMs, game?.status, getEstimatedServerNow]);
 
   useEffect(() => {
-    if (game?.status !== "running") return;
+    if (game?.status !== "running" || !realtimeError) return;
     const refreshId = window.setInterval(() => { void refresh(); }, 2000);
     return () => window.clearInterval(refreshId);
-  }, [game?.status, refresh]);
+  }, [game?.status, realtimeError, refresh]);
 
   useEffect(() => {
     if (!game || game.status !== "running" || secondsLeft > 0

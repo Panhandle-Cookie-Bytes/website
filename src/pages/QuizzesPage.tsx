@@ -80,28 +80,29 @@ export function QuizzesPage() {
     setPermissionError(null);
     if (showLoading) setPermissionLoading(true);
     try {
-      const [nextQuizzes, nextTeams, nextFavorites] = await Promise.all([
+      const [nextQuizzes, nextTeams, nextFavorites, permission] = await Promise.all([
         loadNamedSection("Quiz data", () => listAccessibleQuizzes(userId)),
         loadNamedSection("Team data", () => listMyTeams(userId)),
         loadNamedSection("Favorite quizzes", () => listFavoriteQuizzes()),
+        canCreateQuizzes()
+          .then((value) => ({ value, error: null as string | null }))
+          .catch((permissionError: unknown) => ({
+            value: false,
+            error: getErrorMessage(permissionError, "Could not check quiz-creation permission."),
+          })),
       ]);
       setQuizzes(nextQuizzes);
       setTeams(nextTeams);
       setFavorites(nextFavorites);
+      setCanCreate(permission.value);
+      setPermissionError(permission.error);
     } catch (loadError: unknown) {
       setError(`Could not load your quizzes: ${getErrorMessage(loadError, "request failed")}`);
     } finally {
-      if (showLoading) setLoading(false);
-    }
-
-    try {
-      setCanCreate(await canCreateQuizzes());
-    } catch (loadError: unknown) {
-      setPermissionError(loadError instanceof Error
-        ? loadError.message
-        : "Could not check quiz-creation permission.");
-    } finally {
-      if (showLoading) setPermissionLoading(false);
+      if (showLoading) {
+        setLoading(false);
+        setPermissionLoading(false);
+      }
     }
   }, [userId]);
 

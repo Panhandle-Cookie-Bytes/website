@@ -516,6 +516,23 @@ export type QuizAttemptProgress = {
   explanation: string;
 };
 
+export type QuizAttemptResumeRow = {
+  attempt_id: string;
+  quiz_id: string;
+  quiz_title: string;
+  question_id: string;
+  question_position: number;
+  prompt: string;
+  options: string[];
+  question_type: QuizQuestionType;
+  image_path: string | null;
+  point_value: number;
+  time_limit_seconds: number | null;
+  show_explanations: boolean;
+  show_correct_answers: boolean;
+  current_question_position: number;
+};
+
 export type TeamQuizAssignment = {
   team_id: string;
   quiz_id: string;
@@ -1543,6 +1560,10 @@ export interface Database {
       get_quiz_attempt_progress: {
         Args: { _attempt_id: string };
         Returns: QuizAttemptProgress[];
+      };
+      get_quiz_attempt_resume: {
+        Args: { _attempt_id: string };
+        Returns: QuizAttemptResumeRow[];
       };
       finalize_quiz_attempt: {
         Args: { _attempt_id: string };

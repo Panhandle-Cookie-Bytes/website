@@ -7,6 +7,7 @@ import {
   advanceQuizAttempt,
   finalizeQuizAttempt,
   getQuizAttemptProgress,
+  getQuizAttemptResume,
   getQuizAttemptResults,
   getQuizAttemptSummary,
   listQuizAttempts,
@@ -25,19 +26,13 @@ import type {
   QuizAnswerFeedback,
   QuizAttemptResultRow,
   QuizAttemptStart,
+  QuizAttemptProgress,
   QuizAttemptSummary,
   QuizDetailData,
   QuizQuestionPreview,
   QuizReportReason,
 } from "../types/database";
-
-function getErrorMessage(error: unknown, fallback: string): string {
-  if (error instanceof Error) return error.message;
-  if (typeof error === "object" && error !== null && "message" in error && typeof error.message === "string") {
-    return error.message;
-  }
-  return fallback;
-}
+import { getErrorMessage } from "../utils/errorMessage";
 
 export function QuizDetailPage() {
   const { quizId = "" } = useParams();
@@ -416,12 +411,27 @@ export function QuizTakePage() {
     async function loadAttempt() {
       try {
         const saved = window.sessionStorage.getItem(`quiz-attempt:${attemptId}`);
-        if (!saved) throw new Error("This quiz attempt is no longer available in this browser. Start a new attempt.");
-        const rows = JSON.parse(saved) as QuizAttemptStart[];
-        if (!rows.length || rows.some((row) => row.quiz_id !== quizId || row.attempt_id !== attemptId)) {
-          throw new Error("This quiz attempt does not match the selected quiz. Start a new attempt.");
+        let rows: QuizAttemptStart[];
+        let progress: QuizAttemptProgress;
+        if (saved) {
+          try {
+            rows = JSON.parse(saved) as QuizAttemptStart[];
+          } catch {
+            rows = [];
+          }
+          if (!rows.length || rows.some((row) => row.quiz_id !== quizId || row.attempt_id !== attemptId)) {
+            rows = await getQuizAttemptResume(attemptId);
+          }
+          if (!rows.length || rows.some((row) => row.quiz_id !== quizId || row.attempt_id !== attemptId)) {
+            throw new Error("This quiz attempt does not match the selected quiz. Start a new attempt.");
+          }
+          progress = await getQuizAttemptProgress(attemptId);
+        } else {
+          [rows, progress] = await Promise.all([
+            getQuizAttemptResume(attemptId),
+            getQuizAttemptProgress(attemptId),
+          ]);
         }
-        const progress = await getQuizAttemptProgress(attemptId);
         if (!active) return;
         let restoredFeedback: QuizAnswerFeedback | null = null;
         if (progress.is_answered) {

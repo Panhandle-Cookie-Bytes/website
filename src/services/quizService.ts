@@ -358,6 +358,31 @@ export async function getQuizAttemptProgress(attemptId: string): Promise<QuizAtt
   return progress;
 }
 
+export async function getQuizAttemptResume(attemptId: string): Promise<QuizAttemptStart[]> {
+  const { data, error } = await requireSupabase().rpc("get_quiz_attempt_resume", {
+    _attempt_id: attemptId,
+  });
+  if (error) throw error;
+  if (!data.length) throw new Error("The quiz attempt could not be resumed.");
+  const imageUrls = await getQuizMediaUrls(data.map((question) => question.image_path));
+  return data.map((question) => ({
+    attempt_id: question.attempt_id,
+    quiz_id: question.quiz_id,
+    quiz_title: question.quiz_title,
+    question_id: question.question_id,
+    question_position: question.question_position,
+    prompt: question.prompt,
+    options: question.options,
+    question_type: question.question_type,
+    image_path: question.image_path,
+    image_url: question.image_path ? imageUrls.get(question.image_path) ?? null : null,
+    point_value: question.point_value,
+    time_limit_seconds: question.time_limit_seconds,
+    show_explanations: question.show_explanations,
+    show_correct_answers: question.show_correct_answers,
+  }));
+}
+
 export async function finalizeQuizAttempt(attemptId: string): Promise<QuizAttemptSummaryData> {
   const { data, error } = await requireSupabase().rpc("finalize_quiz_attempt", {
     _attempt_id: attemptId,

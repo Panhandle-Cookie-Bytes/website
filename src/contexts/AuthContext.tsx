@@ -93,13 +93,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (active) {
         const message = error instanceof Error ? error.message : "Could not load your profile.";
         setProfileError(message);
-        if (!user.is_anonymous && supabase) {
-          void supabase.auth.signOut().catch(() => {
-            if (active) setUser(null);
-          }).finally(() => {
-            if (active) setUser(null);
-          });
-        }
       }
     }).finally(() => {
       if (active) setProfileLoading(false);
@@ -150,13 +143,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } catch (error) {
       const message = error instanceof Error ? error.message : "Could not load your profile.";
       setProfileError(message);
-      if (!user.is_anonymous && supabase) {
-        try {
-          await supabase.auth.signOut();
-        } finally {
-          setUser(null);
-        }
-      }
       throw error;
     } finally {
       setProfileLoading(false);
